@@ -1541,3 +1541,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-11-28,20261128_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_unavailable,DXY_index,unverified,chatgpt_app
 2026-11-28,20261128_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_unavailable,US10Y_yield_pct,unverified,chatgpt_app
 2026-11-28,20261128_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_unavailable,VIX_index,unverified,chatgpt_app
+2026-11-29,20261129_GOLD_BUY_PULLBACK,GOLD,BUY,B,PULLBACK,3610,3640,3480,3850,3950,1.55,0.58,0.39,74,76,37,0.25,MIXED,66,68,73,65,74,67,below_3480,GCZ26_5day_R,partially_verified,chatgpt_app
+2026-11-29,20261129_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,NO_TRADE,,,,,,,,,43,40,77,,MIXED,43,39,46,48,45,44,spot_demand_weak,BTCUSD_5day_direction,partially_verified,chatgpt_app
+2026-11-29,20261129_ETH_BUY_REVERSAL,ETH,BUY,B,REVERSAL,1630,1670,1520,1830,1950,1.38,0.51,0.12,57,60,54,0.25,MIXED,54,48,59,53,61,49,below_1520,ETHUSD_5day_R,partially_verified,chatgpt_app
+2026-11-29,20261129_WTI_NONE_NO_TRADE,WTI,NONE,NO_TRADE,NO_TRADE,,,,,,,,,46,43,81,,EVENT,44,48,42,40,46,51,supply_shock_conflict,CL_5day_direction,partially_verified,chatgpt_app
+2026-11-29,20261129_USDJPY_BUY_PULLBACK,USDJPY,BUY,B,PULLBACK,159.10,159.40,158.20,160.50,161.00,1.19,0.57,0.19,69,66,46,0.25,EVENT,63,72,66,60,69,68,below_158.20_intervention_risk,USDJPY_5day_R,partially_verified,chatgpt_app
+2026-11-29,20261129_SPX_BUY_PULLBACK,SPX,BUY,B,PULLBACK,7220,7260,7000,7600,7750,1.50,0.54,0.25,66,67,48,0.25,MIXED,61,58,67,63,67,60,below_7000,ES_5day_R,partially_verified,chatgpt_app
+2026-11-29,20261129_NASDAQ_BUY_PULLBACK,NASDAQ,BUY,B,PULLBACK,26200,26500,25000,28200,29000,1.37,0.57,0.30,71,73,43,0.25,MIXED,64,59,73,64,72,61,below_25000,NQ_5day_R,partially_verified,chatgpt_app
+2026-11-29,20261129_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,58,51,65,,MIXED,54,65,57,51,58,64,near_resistance,DXY_5day_direction,partially_verified,chatgpt_app
+2026-11-29,20261129_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,54,48,72,,EVENT,51,63,53,49,55,65,yield_resistance,US10Y_5day_direction,partially_verified,chatgpt_app
+2026-11-29,20261129_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,38,34,85,,MIXED,39,42,36,35,40,43,volatility_instability,VIX_5day_direction,partially_verified,chatgpt_app
