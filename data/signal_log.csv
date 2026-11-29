@@ -1551,3 +1551,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-11-29,20261129_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,58,51,65,,MIXED,54,65,57,51,58,64,near_resistance,DXY_5day_direction,partially_verified,chatgpt_app
 2026-11-29,20261129_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,54,48,72,,EVENT,51,63,53,49,55,65,yield_resistance,US10Y_5day_direction,partially_verified,chatgpt_app
 2026-11-29,20261129_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,38,34,85,,MIXED,39,42,36,35,40,43,volatility_instability,VIX_5day_direction,partially_verified,chatgpt_app
+2026-11-30,20261130_GOLD_BUY_PULLBACK,GOLD,BUY,B,PULLBACK,3600,3630,3460,3860,3970,1.58,0.59,0.40,73,76,38,0.25,MIXED,66,72,68,65,74,69,below_3460,GCZ26_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,NO_TRADE,,,,,,,,,43,44,76,,MIXED,46,42,48,45,47,46,ETF_CME_evidence_insufficient,BTCUSD_spot,partially_verified,chatgpt_app
+2026-11-30,20261130_ETH_SELL_PULLBACK,ETH,SELL,B,PULLBACK,1670,1700,1820,1490,1400,1.44,0.54,0.18,62,64,48,0.25,MIXED,57,56,62,58,63,55,above_1820,ETHUSD_spot_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_WTI_SELL_PULLBACK,WTI,SELL,B,PULLBACK,84,85,88.5,78.5,75.5,1.50,0.57,0.29,68,70,42,0.25,MIXED,62,64,67,60,69,63,above_88.5_supply_shock,CLF27_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_USDJPY_NONE_NO_TRADE,USDJPY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,52,48,79,,EVENT,51,63,48,35,53,58,BOJ_intervention_asymmetry,USDJPY_spot,partially_verified,chatgpt_app
+2026-11-30,20261130_SPX_BUY_PULLBACK,SPX,BUY,B,PULLBACK,7250,7300,7025,7650,7800,1.50,0.56,0.24,67,69,43,0.25,MIXED,63,65,66,60,68,64,below_7025,ESZ26_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_NASDAQ_BUY_PULLBACK,NASDAQ,BUY,B,PULLBACK,26300,26700,25100,28700,29800,1.57,0.60,0.42,75,78,35,0.25,MIXED,68,73,70,64,74,68,below_25100,NQZ26_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_DXY_BUY_PULLBACK,DXY,BUY,B,PULLBACK,103.85,104.05,103.25,105,105.6,1.50,0.57,0.30,69,71,40,0.25,MIXED,64,68,65,61,69,67,below_103.25,DXY_index_5session,partially_verified,chatgpt_app
+2026-11-30,20261130_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,54,49,72,,EVENT,53,59,51,44,54,56,macro_event_sensitivity,US10Y_yield_pct,partially_verified,chatgpt_app
+2026-11-30,20261130_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,42,39,81,,MIXED,45,43,46,40,44,47,volatility_regime_uncertain,VIX_index,partially_verified,chatgpt_app
