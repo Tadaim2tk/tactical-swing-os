@@ -147,7 +147,7 @@ def test_a_crypto_order_moves_the_cutoff_one_bar_earlier_for_the_whole_day():
     切る日は src/score_prediction_log.py の decision_time_anchor で決める。その日の注文に暗号資産があれば、
     いちばん早く切れる資産に全体をそろえる。"""
     all_days = pd.date_range("2026-07-01", periods=140)                       # 暗号資産は土日も足がある
-    weekdays = all_days[all_days.dayofweek < 5]
+    weekdays = all_days[all_days.day_of_week < 5]
     rng = np.random.RandomState(4)
     frames = {"BTC": _frame(all_days, rng.normal(size=len(all_days))),
               "GOLD": _frame(weekdays, rng.normal(size=len(weekdays))),

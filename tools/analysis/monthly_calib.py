@@ -99,7 +99,7 @@ class Prices:
         df["date"] = pd.to_datetime(df[dc[0]], errors="coerce").dt.tz_localize(None).dt.normalize()
         df = df.dropna(subset=["date"]).sort_values("date").drop_duplicates("date")
         if asset not in ("BTC", "ETH"):
-            df = df[df["date"].dt.weekday < 5]
+            df = df[df["date"].dt.day_of_week < 5]
         self.cache[asset] = df.set_index("date")[["open", "high", "low", "close"]]
         return self.cache[asset]
 

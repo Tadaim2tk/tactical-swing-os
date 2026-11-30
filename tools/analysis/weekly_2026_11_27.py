@@ -284,7 +284,7 @@ def chase(orders, frames):
 def weekend(orders, frames):
     print("\n" + "=" * 100 + "\n6. 土日に出した行（週5日の資産）と、平日の行\n" + "=" * 100)
     x = orders.copy()
-    x["kind"] = np.where(x["asset"].isin(CRYPTO), "暗号資産", np.where(x["date"].dt.dayofweek >= 5, "週5日の資産・土日の行", "週5日の資産・平日の行"))
+    x["kind"] = np.where(x["asset"].isin(CRYPTO), "暗号資産", np.where(x["date"].dt.day_of_week >= 5, "週5日の資産・土日の行", "週5日の資産・平日の行"))
     print("\n期間 × 種類"); print(x.groupby(["era", "kind"]).apply(lambda d: pd.Series(result_cols(d))).to_string())
     print("\n全期間"); print(x.groupby("kind").apply(lambda d: pd.Series(result_cols(d))).to_string())
 
