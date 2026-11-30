@@ -467,7 +467,7 @@ def _log_normalizations(add: pd.DataFrame, origin: str, ledger_path: Path) -> in
     if path.exists():
         with path.open(encoding="utf-8", newline="") as f:
             have = {r.get("signal_id", "") for r in csv.DictReader(f)}
-    now = pd.Timestamp.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = pd.Timestamp.now("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
     new = [{"date": str(r.get("date", "")), "signal_id": str(r.get("signal_id", "")),
             "raw_signal_id": str(r.get(RAW_ID_COL, "") or ""), "note": str(r.get(NOTE_COL, "")),
             "origin": origin, "recorded_at": now}

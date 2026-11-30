@@ -58,7 +58,7 @@ def decision_time_anchor(ohlcv, signal_date):
     終値を見たままだった)。
     """
     k = int(ohlcv["date"].searchsorted(pd.to_datetime(signal_date).normalize(), side="left"))
-    seven_day_calendar = bool((ohlcv["date"].dt.dayofweek >= 5).any())
+    seven_day_calendar = bool((ohlcv["date"].dt.day_of_week >= 5).any())
     return k, k - (2 if seven_day_calendar else 1)
 
 SCORE_COLUMNS = [
@@ -129,7 +129,7 @@ def load_ohlcv_frame(asset: str, raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     # (夜間ワークフローは週末も毎日採点する)。暦は資産の性質であってデータの偶然ではない。
     # 金曜へ畳み込まず捨てるのは、日曜夜のアジア寄り付きの値が混ざると先読みになるから。
     if asset not in SEVEN_DAY_ASSETS:
-        weekend = df["date"].dt.dayofweek >= 5
+        weekend = df["date"].dt.day_of_week >= 5
         df = df[~weekend].reset_index(drop=True)
         df.attrs["dropped_weekend_bars"] = int(weekend.sum())
     return df

@@ -50,7 +50,7 @@ def px(asset: str) -> pd.DataFrame:
     df["date"] = pd.to_datetime(df[dc]).dt.tz_localize(None).dt.normalize()
     df = df.sort_values("date").drop_duplicates("date")
     if asset not in ("BTC", "ETH"):
-        df = df[df["date"].dt.weekday < 5]
+        df = df[df["date"].dt.day_of_week < 5]
     return df.set_index("date")[["open", "high", "low", "close"]]
 
 

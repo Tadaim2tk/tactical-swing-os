@@ -288,7 +288,7 @@ def append_csv(res: dict, ledger: pd.DataFrame, path: Path = OUT_CSV) -> None:
         "ideas_ratio": "" if res["ideas_ratio"] is None else res["ideas_ratio"],
         "status": res["status"], "note": "; ".join(res["notes"]),
         "ledger_last_date": str(ledger["date"].max().date()) if not ledger.empty else "",
-        "recorded_at": pd.Timestamp.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "recorded_at": pd.Timestamp.now("UTC").strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     rows = []
     if path.exists():

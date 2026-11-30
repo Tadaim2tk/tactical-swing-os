@@ -25,7 +25,7 @@ WEEK = ["2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24", "2026-09-25", "2
 def test_fx_weekend_today_row_is_dropped(tmp_path):
     _write(tmp_path, "USDJPY", WEEK[:5] + ["2026-09-26"])          # 土曜に取得した場合
     df = sp.load_ohlcv_frame("USDJPY", tmp_path)
-    assert (df["date"].dt.dayofweek < 5).all()
+    assert (df["date"].dt.day_of_week < 5).all()
     assert df.attrs.get("dropped_weekend_bars") == 1
 
 
@@ -52,6 +52,6 @@ def test_crypto_keeps_weekend_bars_and_k_minus_2(tmp_path):
     days = pd.date_range("2026-09-21", "2026-09-29").strftime("%Y-%m-%d").tolist()
     _write(tmp_path, "BTC", days)
     df = sp.load_ohlcv_frame("BTC", tmp_path)
-    assert (df["date"].dt.dayofweek >= 5).sum() == 2
+    assert (df["date"].dt.day_of_week >= 5).sum() == 2
     k, i = sp.decision_time_anchor(df, "2026-09-28")
     assert df["date"].iloc[i] == pd.Timestamp("2026-09-26"), "UTC日足の前日ラベルはまだ閉じていない → k-2"
