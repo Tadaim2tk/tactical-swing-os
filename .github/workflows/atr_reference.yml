@@ -38,6 +38,14 @@ jobs:
       - name: Build ATR reference
         run: python tools/atr_reference.py
 
+      # 2026-12-01: 先物の系列（GC=F・CL=F・ES=F・NQ=F）がいま指している限月を記録する（観測だけ。tools/futures_contracts.py）。
+      # 替わった日をまたぐ判断は、水準が継ぎ目の段差のぶんずれる（11/30 の足から金は 12月限 → 2月限、差 28.9）。
+      # ここが落ちても表は出す。落ちたことは、表を main に入れたあとの最後の手順で赤にする。
+      - name: Record futures contracts
+        id: contracts
+        continue-on-error: true
+        run: python tools/futures_contracts.py
+
       - name: Commit ATR reference (data only)
         if: github.ref == 'refs/heads/main'
         env:
@@ -46,6 +54,7 @@ jobs:
           git config user.name "tso-actions-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/atr10_reference.csv
+          if [ -f data/futures_contracts.csv ]; then git add data/futures_contracts.csv; fi
           if git diff --cached --quiet; then
             echo "no ATR reference changes to commit"
           else
@@ -55,3 +64,9 @@ jobs:
             # tools/ci_push_main.sh にある（runbook §1h）。
             bash tools/ci_push_main.sh main
           fi
+
+      - name: Fail if the futures contract check could not run
+        if: steps.contracts.outcome == 'failure'
+        run: |
+          echo "::error::先物の系列がいま指している限月を確かめられなかった（tools/futures_contracts.py）。ATR10 の表は上の手順で出ている。docs/operations_runbook.md §1j"
+          exit 1
