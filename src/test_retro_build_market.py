@@ -83,8 +83,8 @@ def test_committed_daily_table_is_what_the_builder_makes_from_the_committed_pric
     片方だけが新しい組（価格は延びたのに、派生は古いまま）を PR に入れたら、ここで落ちる。
     数は丸めの桁ぶんの差を許す（環境が違うと、相関の末尾の桁が変わりうる）。ラベルは完全に一致すること。
     """
-    prices = pd.read_csv(ROOT / "data/retro/prices_long.csv", parse_dates=["date"], float_precision="round_trip")
-    want = pd.read_csv(ROOT / "data/retro/market_daily.csv", parse_dates=["date"], float_precision="round_trip")
+    prices = rb.read_prices_exact(ROOT / "data/retro/prices_long.csv")
+    want = pd.read_csv(ROOT / "data/retro/market_daily.csv", parse_dates=["date"])
     got = rb.build_daily(prices)
 
     assert list(got["date"]) == list(want["date"])
@@ -109,6 +109,35 @@ def test_committed_daily_table_is_what_the_builder_makes_from_the_committed_pric
     differ = got["leader_asset"].values != want["leader_asset"].values
     clear = want["leader_margin"].fillna(1.0).values > 2e-4      # 2位との差が丸めの桁より大きい日は、主役も一致すること
     assert not (differ & clear).any(), want.loc[differ & clear, "date"].astype(str).tolist()[:5]
+
+
+# ---- 価格の表の読み方 ----------------------------------------------------------------------------------------
+
+def test_prices_are_read_without_losing_a_digit_and_without_deprecated_arguments(tmp_path, recwarn):
+    """読んで書き戻すと、1文字も変わらない（pandas 3.0 までの既定の読み方は、17桁の値の末尾を落とす）。
+
+    read_csv の float_precision は pandas 3.1 で廃止予定（4 で消える）。警告を1つも出さない読み方であること。
+    """
+    text = ("asset,date,close,high,low,ret_cc,vol20,fetched_at,provenance\n"
+            "BTC,2026-09-02,77300.4765625,77737.546875,76248.3046875,-0.0013326047391191143,0.43295913363652333,"
+            "2026-11-03T10:46:18Z,retrospective_derived\n"
+            "BTC,2026-09-03,81271.7421875,82262.2109375,76940.8828125,0.051374400283148214,,"
+            "2026-11-03T10:46:18Z,retrospective_derived\n"
+            "SPX,2026-09-02,6500.25,6510.0,6480.5,,,2026-11-03T10:46:18Z,retrospective_derived\n")
+    path = tmp_path / "prices_long.csv"
+    path.write_text(text, encoding="utf-8")
+    df = rb.read_prices_exact(path)
+    assert not [w for w in recwarn.list], [str(w.message) for w in recwarn.list]
+    assert df["ret_cc"].iloc[0] == -0.0013326047391191143 and df["vol20"].iloc[0] == 0.43295913363652333
+    assert np.isnan(df["vol20"].iloc[1]) and np.isnan(df["ret_cc"].iloc[2])
+    assert df["date"].iloc[0] == pd.Timestamp("2026-09-02") and df["close"].dtype == float
+    assert df.to_csv(index=False) == text
+
+
+def test_committed_prices_survive_a_read_and_write_unchanged():
+    """追跡している価格の表は、読んで書き戻しても1文字も変わらない（延長の差分が新しい足だけになる前提）。"""
+    path = ROOT / "data/retro/prices_long.csv"
+    assert rb.read_prices_exact(path).to_csv(index=False) == path.read_text(encoding="utf-8")
 
 
 # ---- 延長（--extend） ----------------------------------------------------------------------------------------

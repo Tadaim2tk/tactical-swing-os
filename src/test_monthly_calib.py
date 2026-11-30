@@ -302,3 +302,28 @@ def test_intervention_table_is_bounded_by_the_target_month(tmp_path):
     assert "too_early" not in sec and "later_month" not in sec
     assert "| index |" not in sec          # 絞ったあとの行番号を列として出さない(pandas の版で出たり出なかったりした)
 
+
+def test_extend_note_shows_how_far_it_extended_even_when_a_warning_was_printed():
+    """成功した回は、何行延びたかの行を出す。警告が出ても、その行を警告の末尾で置き換えない（2026-11-30 の予行で起きた）。"""
+    notes = run.extend_notes(0, "extended: prices 14230→14428 rows, daily 1916 rows\n",
+                             "/x/tools/retro_build_market.py:212: Pandas4Warning: The 'float_precision' argument is deprecated.\n"
+                             "  old = pd.read_csv(cached)\n")
+    assert notes[0] == "retro extend rc=0: extended: prices 14230→14428 rows, daily 1916 rows"
+    assert len(notes) == 2 and "警告 2 行" in notes[1] and "Pandas4Warning" in notes[1]
+    assert run.extend_notes(0, "extended: prices 1→2 rows\n", "") == ["retro extend rc=0: extended: prices 1→2 rows"]
+
+
+def test_extend_note_shows_the_exception_when_it_failed():
+    notes = run.extend_notes(1, "", "Traceback (most recent call last):\n  File x\nValueError: Encountered all NA values\n")
+    assert notes == ["retro extend rc=1: ValueError: Encountered all NA values"]
+    # 途中まで標準出力に何か出ていても、失敗の回は例外の行を出す
+    assert run.extend_notes(1, "BTC: 1888 bars\n", "Traceback (most recent call last):\nKeyError: 'close'\n") == [
+        "retro extend rc=1: KeyError: 'close'"]
+    assert run.extend_notes(2, "usage: x\n", "") == ["retro extend rc=2: usage: x"]
+
+
+def test_runner_prints_the_extend_summary_line(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path)
+    _capture_extend_calls(monkeypatch)
+    assert run.main(["--root", str(root), "--month", "2026-10"]) == 0
+    assert "retro extend rc=0: extended" in capsys.readouterr().out
