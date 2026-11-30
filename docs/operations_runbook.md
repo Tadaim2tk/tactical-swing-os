@@ -503,18 +503,24 @@ Dashboard の執行シミュレーションは、**決着した擬似取引の�
 - 12/1 の月次較正を前日に同じコマンドで試したら、遡及コーパスの延長（`tools/retro_build_market.py --extend`）が落ちた。
   pandas 3 は、全部が空の行に `idxmax` を掛けると例外を出す（pandas 2 は NaN を返していた）。延長は月に1回しか走らず、
   月次の試験は延長を偽の呼び出しに差し替えていたので、試験は緑のままだった。
-- 直さずに 12/1 を迎えると、月次の草稿は 11/2 までのコーパスで出ていた（§3 の一致率が 0.209。延ばすと 0.077）。
+- 直さずに 12/1 を迎えると、**GitHub Actions が作る草稿（成果物）**は 11/2 までのコーパスで出ていた（§3 の一致率が 0.209。延ばすと 0.077）。
+  Codex の月次自動化が作る docs の草稿は、pandas 2.0.3 で動くので延長できていた。同じ月の草稿が、作る場所によって違う数字になるところだった
+  （2026-11-30 の最初の版のこの節は「月次の草稿は」と書いていて、主語が広すぎた。同じ日に直した）。
 
 **版のずれ**
 
 | 環境 | pandas | 備考 |
 |---|---|---|
 | GitHub Actions（`requirements.txt` の下限だけを見て、その日の最新を入れる） | 3.1.1（2026-11-30） | yfinance 1.8.0 |
+| Codex の自動化（日次取込・月次。所有者のマシンの上で動く。Python 3.10） | 2.0.3 | 朝の取込と月次の草稿はこの版で作られる。その PR の試験は GitHub Actions の版で走る |
 | 手元の検証用（Python 3.11） | 3.0.3 | 3.1 の「廃止予定」の警告が出ない |
 | 手元の既定（Python 3.8） | 2.0.3 | 3 系で例外になる書き方が通ってしまう |
 
+同じコードが2つの版で動いている: 朝の取込と月次の草稿は 2.0.3、夜の採点・ダッシュボード・PR の試験は 3 系。どちらでも同じ数字になる書き方にする。
+Codex の自動化がどの Python を使うかは、その作業ツリーに残る `.pyc` の名前（`cpython-310`）で確かめた（自分のシェルの `python` とは別物）。
+
 pandas 3.1.1 で全体を回すと、採点（`score_prediction_log.py`）・取込（`ingest_daily_log.py`）・売買頻度（`throughput_metrics.py`）に
-「次の大きな版で消える」呼び方が残っていた（`dt.dayofweek`・`dt.weekday`・`Timestamp.utcnow`）。pandas 4 が出た日に、毎晩の実行が落ちる形だった。
+「次の大きな版で消える」呼び方が残っていた（`dt.dayofweek`・`dt.weekday`・`Timestamp.utcnow`）。pandas 4 が出た日に、夜の採点（GitHub Actions）が落ち、PR の試験も赤になって朝の取込の PR が入らなくなる形だった。
 
 **手当て（PR #250・#251・この節を足した PR）**
 
@@ -530,6 +536,19 @@ pandas 3.1.1 で全体を回すと、採点（`score_prediction_log.py`）・取
 
    ログの `retro extend rc=0: extended: prices …→… rows` を読む。`rc=1` や、行数が増えていない（`14230→14230` のような）ときは延びていない。
    月の途中に回すと対象月は先々月になるが、延長と草稿の経路は同じものが動く。
+
+   これは GitHub 側の版しか確かめない。docs へ PR される草稿は Codex の自動化が別の版（上の表）で作るので、手元でも2つの環境で回す。
+
+   ```bash
+   # (a) CI と同じ版の環境で  (b) Codex の自動化が使う Python で  同じコマンドを1回ずつ
+   python tools/monthly_calibration_run.py --month YYYY-MM --extend --docs
+   # (b) が作った data/retro のまま、(a) の環境で（本番では、Codex が作った表を GitHub Actions が試験する）
+   python -m pytest -q src/test_retro_build_market.py src/test_monthly_calib.py
+   # 片付け（試した結果は PR に入れない。延長は1日の本番が行う）
+   git checkout -- data/retro && rm -f docs/monthly_calibration_YYYY-MM.md reports/monthly/YYYY-MM_calibration_draft.md
+   ```
+
+   2026-11-30 は (a)(b) とも `extended: prices 14230→14430 rows`、§3 はコーパス最終日 2026-11-29・一致率 0.077 で同じだった。
 
 **まだ残っている弱さ**
 
