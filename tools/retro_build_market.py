@@ -79,6 +79,23 @@ def _move(x: float, band: float) -> str:
     return "flat"
 
 
+LEADER_MIN_VALID = 3   # dominance を測れた資産がこれ未満の日は、主役を名乗らない（"none"）
+
+
+def pick_leader(dominance: pd.DataFrame, valid_cnt: pd.Series) -> pd.Series:
+    """日ごとの主役（dominance が最大の資産）。測れた資産が LEADER_MIN_VALID 未満の日は "none"。
+
+    1資産も測れていない日（系列の最初の数十日。相関と活発度の窓がまだ埋まらない）には idxmax を掛けない。
+    pandas 3 は、全部が NA の行に idxmax を掛けると ValueError を出す（pandas 2 は NaN を返していた）。
+    2026-11-30、月初の延長（--extend）を1日早く試して見つけた。CI は pandas 3 なので、直す前は必ずここで落ちていた。
+    """
+    leader = pd.Series("none", index=dominance.index, dtype=object)
+    measurable = valid_cnt >= max(LEADER_MIN_VALID, 1)
+    if measurable.any():
+        leader[measurable] = dominance[measurable].idxmax(axis=1, skipna=True)
+    return leader
+
+
 def build_daily(prices: pd.DataFrame) -> pd.DataFrame:
     t = THRESHOLDS_V1
     frames = {}
@@ -164,9 +181,7 @@ def build_daily(prices: pd.DataFrame) -> pd.DataFrame:
     mean_corr = corr_sum / corr_n.replace(0, np.nan)
     dominance = (mean_corr * activity).round(4)
     valid_cnt = dominance.notna().sum(axis=1)
-    leader = dominance.idxmax(axis=1, skipna=True)
-    leader[valid_cnt < 3] = "none"
-    daily["leader_asset"] = leader.fillna("none").values
+    daily["leader_asset"] = pick_leader(dominance, valid_cnt).values
     dmax = dominance.max(axis=1)
     d2nd = dominance.apply(lambda r: r.nlargest(2).iloc[-1] if r.notna().sum() >= 2 else np.nan, axis=1)
     daily["leader_score"] = dmax.round(4).values
@@ -191,7 +206,10 @@ def main() -> int:
     if cached.exists() and "--extend" in sys.argv:
         # 主役判定の継続比較のため、既存の一度きり取得へ最新分だけ足す(全取得はしない)。
         # 既存行は書き換えず、新しい日付のバーだけ追記して派生を作り直す。
-        old = pd.read_csv(cached, parse_dates=["date"])
+        # float_precision="round_trip": 既定の読み方は末尾の1〜2桁を落とすので、読んで書き戻すだけで既存の行の
+        # 文字が変わる（2026-11-30 の試しでは 456 行。値の差は 1e-15 の桁だが、「既存行は書き換えず」が文字の上で
+        # 成り立たず、月次の PR の差分が新しい足だけにならない）。
+        old = pd.read_csv(cached, parse_dates=["date"], float_precision="round_trip")
         # 資産ごとに cutoff を持つ(#138 Codex P1: 全体の最大日で切ると、週7日の暗号資産が
         # 先に進んだ分だけ週5日資産の新しいバーが落ちる)。
         cutoffs = old.groupby("asset")["date"].max().to_dict()
@@ -213,9 +231,11 @@ def main() -> int:
                 parts.append(add)
         prices = pd.concat(parts, ignore_index=True).drop_duplicates(
             subset=["asset", "date"], keep="last").sort_values(["asset", "date"])
-        prices.to_csv(cached, index=False)
+        # 派生（market_daily）を作れてから、2つをまとめて書く。価格を先に書くと、派生の計算が落ちたとき、
+        # 価格だけ新しく・派生は古いままの組が残る（2026-11-30 の試しで実際にそうなった）。
         daily = build_daily(prices)
         daily["fetched_at"] = fetched_at
+        prices.to_csv(cached, index=False)
         daily.to_csv(OUT_DIR / "market_daily.csv", index=False)
         print(f"extended: prices {len(old)}→{len(prices)} rows, daily {len(daily)} rows "
               f"(資産別cutoff: {min(cutoffs.values()).date()}..{max(cutoffs.values()).date()})")
