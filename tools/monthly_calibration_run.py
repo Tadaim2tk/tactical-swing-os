@@ -25,6 +25,23 @@ sys.path.insert(0, str(ROOT / "tools" / "analysis"))
 import monthly_calib  # noqa: E402
 
 
+def extend_notes(returncode: int, stdout: str, stderr: str) -> list:
+    """延長の結果を1〜2行にする。成功なら標準出力の最後の行（何行延びたか）、失敗なら標準エラーの最後の行（例外）。
+
+    2026-11-30 までは「標準出力＋標準エラーの最後の1行」を出していた。成功した回に警告が1つでも出ると、
+    何行延びたかの行が警告の末尾（ソースの1行）に置き換わって読めなかった。警告は別の行に、件数と先頭を出す。
+    """
+    out = [line for line in (stdout or "").strip().splitlines() if line.strip()]
+    err = [line for line in (stderr or "").strip().splitlines() if line.strip()]
+    if returncode != 0:
+        tail = (err or out or [""])[-1]
+        return [f"retro extend rc={returncode}: {tail[:160]}"]
+    notes = [f"retro extend rc=0: {(out or [''])[-1][:160]}"]
+    if err:
+        notes.append(f"retro extend の警告 {len(err)} 行（先頭: {err[0][-160:]}）")
+    return notes
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--month", default=monthly_calib.default_month())
@@ -43,8 +60,7 @@ def main(argv=None) -> int:
     if args.extend:
         r = subprocess.run([sys.executable, str(args.root / "tools" / "retro_build_market.py"), "--extend"],
                            cwd=args.root, capture_output=True, text=True)
-        tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
-        notes.append(f"retro extend rc={r.returncode}: {tail[0][:160]}")
+        notes.extend(extend_notes(r.returncode, r.stdout, r.stderr))
         if r.returncode != 0:
             print("warning - retro extend failed; continuing with the existing corpus", file=sys.stderr)
     md, R = monthly_calib.build(args.root, args.month)

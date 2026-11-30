@@ -199,6 +199,25 @@ def build_daily(prices: pd.DataFrame) -> pd.DataFrame:
     return daily
 
 
+PRICE_FLOAT_COLS = ["close", "high", "low", "ret_cc", "vol20"]
+
+
+def read_prices_exact(path: Path) -> pd.DataFrame:
+    """価格の表を、数字を1桁も落とさずに読む（延長で、既存の行を書かれたとおりに書き戻すため）。
+
+    pandas 3.0 までの既定の読み方は、末尾の1〜2桁を落とす。読んで書き戻すだけで既存の行の文字が変わり
+    （2026-11-30 の試しでは 456 行。値の差は 1e-15 の桁）、「既存行は書き換えず」が文字の上で成り立たない。
+    read_csv の float_precision="round_trip" は pandas 3.1 で廃止予定になった（3.1 は既定が正確。4 で引数が消える）。
+    pandas の版に依らないよう、文字のまま読んで Python の float() で数に直す（float() は常に正しく丸める）。
+    """
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for col in PRICE_FLOAT_COLS:
+        if col in df.columns:
+            df[col] = np.array([float(v) if v != "" else np.nan for v in df[col]], dtype=float)
+    df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     # 取得は一度きり(SPEC-RNC-001): 既に取得済みなら再フェッチせず、派生の再計算だけ行う
@@ -206,10 +225,7 @@ def main() -> int:
     if cached.exists() and "--extend" in sys.argv:
         # 主役判定の継続比較のため、既存の一度きり取得へ最新分だけ足す(全取得はしない)。
         # 既存行は書き換えず、新しい日付のバーだけ追記して派生を作り直す。
-        # float_precision="round_trip": 既定の読み方は末尾の1〜2桁を落とすので、読んで書き戻すだけで既存の行の
-        # 文字が変わる（2026-11-30 の試しでは 456 行。値の差は 1e-15 の桁だが、「既存行は書き換えず」が文字の上で
-        # 成り立たず、月次の PR の差分が新しい足だけにならない）。
-        old = pd.read_csv(cached, parse_dates=["date"], float_precision="round_trip")
+        old = read_prices_exact(cached)
         # 資産ごとに cutoff を持つ(#138 Codex P1: 全体の最大日で切ると、週7日の暗号資産が
         # 先に進んだ分だけ週5日資産の新しいバーが落ちる)。
         cutoffs = old.groupby("asset")["date"].max().to_dict()
