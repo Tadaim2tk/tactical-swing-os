@@ -67,3 +67,87 @@ def test_notes_reads_the_atr_table_line_in_both_spellings_after_the_change(tmp_p
     assert "2026-11-29: atr_table=unavailable ・「計算できない」の文面あり" in out
     assert "2026-11-30: atr_table=行なし" in out
 
+
+
+# --- 2026-12-01 追加: 朝の判断が表のどの版を読んだか（本文に写された atr10 の値を、表の版と突き合わせる）
+def _versions():
+    import pandas as pd
+
+    def mk(sha, at, **vals):
+        return {"sha": sha, "at": pd.Timestamp(at, tz="UTC"), "atr10": vals}
+
+    shared = {"WTI": 3.347, "USDJPY": 0.7262, "SPX": 214.3}       # 週末は、週5日の資産の行が前の版と同じになる
+    return [mk("aaaaaaa", "2026-11-28 14:29", GOLD=126.37, BTC=3376.1, ETH=108.55, WTI=3.346),
+            mk("bbbbbbb", "2026-11-29 14:31", GOLD=129.15, BTC=3215.1, ETH=103.03, **shared),
+            mk("ccccccc", "2026-11-30 17:02", GOLD=126.22, BTC=3213.7, ETH=102.4, **shared)]
+
+
+def test_quoted_version_reads_trailing_zeros_separators_and_numbers_next_to_japanese_text():
+    text = "| GOLD | 129.15 |\n| BTC | 3,215.10 |\nETHのATR10は103.03ドル\nWTI 3.347\nATR10 と GCZ26 の 10 や 26 は値として数えない"
+    hit, n = _mod().quoted_version(text, _versions())
+    assert [v["sha"] for v in hit] == ["bbbbbbb"]
+    assert n == 4                                               # GOLD・BTC・ETH・WTI（ccccccc と一致するのは WTI だけ）
+
+
+def test_quoted_version_does_not_decide_from_fewer_than_three_assets_and_returns_ties():
+    mod, vs = _mod(), _versions()
+    assert mod.quoted_version("GOLD 129.15 / BTC 3215.1", vs) == ([], 2)
+    hit, n = mod.quoted_version("WTI 3.347 / USDJPY 0.7262 / SPX 214.30", vs)       # 2つの版で同じ行だけが書かれている
+    assert [v["sha"] for v in hit] == ["bbbbbbb", "ccccccc"] and n == 3
+
+
+def test_table_read_lines_compare_with_the_newest_version_at_the_morning_run():
+    a = "| GOLD | 126.37 |\n| BTC | 3376.10 |\n| ETH | 108.55 |\n| WTI | 3.346 |"
+    b = "| GOLD | 129.15 |\n| BTC | 3215.10 |\n| ETH | 103.03 |\n| WTI | 3.347 |"
+    c = "| GOLD | 126.22 |\n| BTC | 3213.70 |\n| ETH | 102.40 |\n| WTI | 3.347 |"
+    days = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+    texts = dict(zip(days, [a, a, b, "数値を写していない本文", "WTI 3.347 / USDJPY 0.7262 / SPX 214.3", c]))
+    lines = _mod().table_read_lines(days, texts, _versions())
+    assert lines[0] == "  2026-11-29: aaaaaaa（11/28 23:29 JST 作成）と 4 資産が一致 = その時点でいちばん新しい版"
+    assert lines[1] == ("  2026-11-30: aaaaaaa（11/28 23:29 JST 作成）と 4 資産が一致 = 1 つ前の版"
+                        "（その時点でいちばん新しい版は bbbbbbb・11/29 23:31 JST 作成・定時実行の 7.5 時間前）")
+    assert lines[2] == ("  2026-12-01: bbbbbbb（11/29 23:31 JST 作成）と 4 資産が一致 = 1 つ前の版"
+                        "（その時点でいちばん新しい版は ccccccc・12/01 02:02 JST 作成・定時実行の 5.0 時間前）")
+    assert lines[3] == "  2026-12-02: 分からない（本文の数値と一致した資産は 0）"
+    assert lines[4] == "  2026-12-03: 分からない（bbbbbbb・ccccccc のどれとも 3 資産が一致し、区別できない）"
+    assert lines[5] == "  2026-12-04: ccccccc（12/01 02:02 JST 作成）と 4 資産が一致 = その時点でいちばん新しい版"
+    assert lines[6] == "  いちばん新しい版を読んだ日 2 / 古い版を読んだ日 2 / 分からない日 2"
+
+
+def test_table_read_lines_never_pick_a_version_made_after_the_morning_run():
+    # 11/30 の定時実行（11/29 22:00 UTC）の時点で、ccccccc（11/30 17:02 UTC 作成）はまだ無い。値が一致しても、読んだ版にしない
+    c = "| GOLD | 126.22 |\n| BTC | 3213.70 |\n| ETH | 102.40 |"
+    lines = _mod().table_read_lines(["2026-11-30"], {"2026-11-30": c}, _versions())
+    assert lines[0] == "  2026-11-30: 分からない（本文の数値と一致した資産は 0）"
+
+
+def test_table_versions_is_empty_where_there_is_no_git_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.chdir(tmp_path)
+    assert _mod().table_versions() == []
+
+
+def test_notes_prints_the_version_each_morning_quoted_and_says_so_when_history_is_missing(tmp_path, monkeypatch, capsys):
+    arch = tmp_path / "data" / "prediction_log_archive"
+    arch.mkdir(parents=True)
+    table = "| GOLD | 126.37 |\n| BTC | 3376.10 |\n| ETH | 108.55 |\n"
+    (arch / "2026-11-28_tso-daily-signal-log.md").write_text("atr_table: unavailable\n", encoding="utf-8")
+    (arch / "2026-11-29_tso-daily-signal-log.md").write_text("atr_table: as_of=2026-11-25\n" + table, encoding="utf-8")
+    (arch / "2026-11-30_tso-daily-signal-log.md").write_text(
+        "atr_table: as_of=2026-11-25\n" + table + "ATR10 は取得できている。ただし日足の高安は取得できていない。\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.chdir(tmp_path)
+    mod = _mod()
+    mod.notes(None, None)
+    out = capsys.readouterr().out
+    assert "表の版の履歴を読めない" in out
+    # 文面の一致は意味を読まないので、当たった行を添える
+    assert "2026-11-30: atr_table=2026-11-25（判断日の 5 日前） ・「計算できない」の文面あり（当たった行: ATR10 は取得できている。ただし日足の高安は取得できていない。）" in out
+
+    monkeypatch.setattr(mod, "table_versions", _versions)
+    mod.notes(None, None)
+    out = capsys.readouterr().out
+    assert "2026-11-28: " not in out.split("表のどの版を読んだか")[1]          # 表を開けなかった日は、版を当てる対象にしない
+    assert "2026-11-29: aaaaaaa（11/28 23:29 JST 作成）と 3 資産が一致 = その時点でいちばん新しい版" in out
+    assert "2026-11-30: aaaaaaa（11/28 23:29 JST 作成）と 3 資産が一致 = 1 つ前の版" in out
+    assert "いちばん新しい版を読んだ日 1 / 古い版を読んだ日 1 / 分からない日 0" in out
