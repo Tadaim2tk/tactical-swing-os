@@ -29,7 +29,10 @@
 """
 from __future__ import annotations
 
+import csv
+import io
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -336,20 +339,114 @@ _NO_A = re.compile(r"保留|見送|しない|行いません|昇格|認定")
 _ATR_TABLE = re.compile(r"atr_table\s*[:：]\s*(?:as_of\s*=\s*(\d{4}-\d{2}-\d{2})|(unavailable))")
 ATR_TABLE_FROM = "2026-11-28"
 
+# 2026-12-01 追加: 朝の判断が、表のどの版を読んだか。本文に写された atr10 の値を、表の git の履歴と突き合わせて当てる
+# （11/30 と 12/01 は、夜に更新した版ではなく、その1つ前の版の値が本文に書かれていた。changelog (23) の 12/01 の記録）。
+ATR_TABLE_PATH = "data/atr10_reference.csv"
+RUN_HOUR_JST = 7        # 定時実行は判断日の 07:00 JST
+MIN_MATCH = 3           # 一致した資産がこれより少ない日は「分からない」とする（偶然の一致で版を決めない）
+# 数値の切り出し。前後が半角の英数字・下線のもの（ATR10 の 10、GCZ26 の 26）は数えない。全角の文字に挟まれた数値（「は1175.7ポイント」）は数える
+_NUM = re.compile(r"(?<![A-Za-z0-9_.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![A-Za-z0-9_]|\.\d)")
+
+
+def table_versions() -> list:
+    """表の版を古い順に返す。1つの版は {"sha": 7桁, "at": 作成時刻(UTC), "atr10": {資産: 値}}。
+
+    git の履歴から読む（実行する場所はリポジトリの根）。履歴を読めないとき（git の外・浅い複製）は、読めたぶんだけを返す。
+    """
+    try:
+        log = subprocess.run(["git", "log", "--format=%H %cI", "--", ATR_TABLE_PATH],
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    out = []
+    for line in log.splitlines():
+        sha, _, at = line.partition(" ")
+        try:
+            body = subprocess.run(["git", "show", f"{sha}:{ATR_TABLE_PATH}"], capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            continue
+        vals = {}
+        for row in csv.DictReader(io.StringIO(body)):
+            try:
+                vals[row["asset"]] = float(row["atr10"])
+            except (KeyError, TypeError, ValueError):
+                continue
+        if vals:
+            out.append({"sha": sha[:7], "at": pd.Timestamp(at).tz_convert("UTC"), "atr10": vals})
+    return sorted(out, key=lambda v: v["at"])
+
+
+def quoted_version(text: str, versions: list) -> tuple:
+    """本文に書かれた数値と各版の atr10 を突き合わせ、(当たった版のリスト, 一致した資産の数) を返す。
+
+    一致がいちばん多い版を返す。同じ数で並んだ版は全部返す（本文からは区別できない）。一致が MIN_MATCH 未満なら版は返さない。
+    見るのは atr10 だけ。close は、本文が自分で取った価格に置き換えて書く日があるので使わない。
+    """
+    nums = set()
+    for tok in _NUM.findall(text):
+        nums.add(round(float(tok.replace(",", "")), 6))
+    best, hit = 0, []
+    for v in versions:
+        n = sum(1 for a in v["atr10"].values() if round(a, 6) in nums)
+        if n > best:
+            best, hit = n, [v]
+        elif n == best and n > 0:
+            hit.append(v)
+    return (hit if best >= MIN_MATCH else []), best
+
+
+def _jst(ts) -> str:
+    return ts.tz_convert("Asia/Tokyo").strftime("%m/%d %H:%M JST")
+
+
+def table_read_lines(days: list, texts: dict, versions: list) -> list:
+    """日ごとに、本文が読んだ版と、その日の定時実行（07:00 JST）の時点でいちばん新しかった版を比べた行を返す。"""
+    order = {v["sha"]: i for i, v in enumerate(versions)}
+    lines, fresh, stale, unknown = [], 0, 0, 0
+    for day in days:
+        run = pd.Timestamp(f"{day} {RUN_HOUR_JST:02d}:00", tz="Asia/Tokyo").tz_convert("UTC")
+        known = [v for v in versions if v["at"] <= run]
+        hit, n = quoted_version(texts[day], known)
+        if not known or not hit:
+            unknown += 1
+            lines.append(f"  {day}: 分からない（本文の数値と一致した資産は {n}）")
+            continue
+        latest = known[-1]
+        if len(hit) > 1 and latest["sha"] in {v["sha"] for v in hit}:
+            unknown += 1
+            lines.append(f"  {day}: 分からない（{'・'.join(v['sha'] for v in hit)} のどれとも {n} 資産が一致し、区別できない）")
+            continue
+        read = hit[-1]      # 並んだ版が全部古いときは、そのうちいちばん新しい版として数える（何版前かは「少なくとも」）
+        head = f"  {day}: {read['sha']}（{_jst(read['at'])} 作成）と {n} 資産が一致"
+        if read["sha"] == latest["sha"]:
+            fresh += 1
+            lines.append(head + " = その時点でいちばん新しい版")
+        else:
+            stale += 1
+            behind = order[latest["sha"]] - order[read["sha"]]
+            hours = (run - latest["at"]).total_seconds() / 3600
+            lines.append(head + f" = {'少なくとも ' if len(hit) > 1 else ''}{behind} つ前の版"
+                                f"（その時点でいちばん新しい版は {latest['sha']}・{_jst(latest['at'])} 作成・定時実行の {hours:.1f} 時間前）")
+    lines.append(f"  いちばん新しい版を読んだ日 {fresh} / 古い版を読んだ日 {stale} / 分からない日 {unknown}")
+    return lines
+
 
 def notes(orders, frames):
     print("\n" + "=" * 100 + "\n8. 毎朝の本文（data/prediction_log_archive）で、ATR10 を計算できなかったと書いた日\n" + "=" * 100)
     print("文面の一致で数える（意味は読んでいない）。(1) 同じ行に「ATR10」と、暫定・未確定・できていません・できていない・未完了・確保でき の\n"
           "どれかがある日。(2) 同じ行に「A級」と「ATR10 か OHLC」と、保留・見送・しない・行いません・昇格・認定 のどれかがある日。")
-    rows_ = []
+    rows_, texts = [], {}
     for path in sorted(Path("data/prediction_log_archive").glob("*_tso-daily-signal-log.md")):
         # Codex が保存した本文は、コードフェンスの外の `_` が `\_` になっている（changelog (22)）。同じ形に戻してから数える
-        lines = path.read_text(encoding="utf-8").replace("\\_", "_").splitlines()
-        gap = any("ATR10" in ln and _ATR_GAP.search(ln) for ln in lines)
+        texts[path.name[:10]] = path.read_text(encoding="utf-8").replace("\\_", "_")
+        lines = texts[path.name[:10]].splitlines()
+        gap_line = next((ln.strip() for ln in lines if "ATR10" in ln and _ATR_GAP.search(ln)), "")
+        gap = bool(gap_line)
         no_a = any("A級" in ln and ("ATR10" in ln or "OHLC" in ln) and _NO_A.search(ln) for ln in lines)
         m = next((mm for mm in (_ATR_TABLE.search(ln) for ln in lines) if mm), None)
         table = "" if m is None else (m.group(1) or "unavailable")
-        rows_.append({"month": path.name[:7], "day": path.name[:10], "gap": gap, "no_a": no_a, "atr_table": table})
+        rows_.append({"month": path.name[:7], "day": path.name[:10], "gap": gap, "no_a": no_a, "atr_table": table,
+                      "gap_line": gap_line})
     t = pd.DataFrame(rows_)
     print(t.groupby("month").agg(本文のある日=("day", "size"), ATR10を計算できなかったと書いた日=("gap", "sum"),
                                  A級にしない理由に挙げた日=("no_a", "sum")).to_string())
@@ -364,7 +461,17 @@ def notes(orders, frames):
               f" / 行が無い日 {int((after['atr_table'] == '').sum())} / なお「計算できない」と書いた日 {int(after['gap'].sum())}")
         for _, r in after.iterrows():
             lag = "" if r["atr_table"] in ("", "unavailable") else f"（判断日の {(pd.Timestamp(r['day']) - pd.Timestamp(r['atr_table'])).days} 日前）"
-            print(f"  {r['day']}: atr_table={r['atr_table'] or '行なし'}{lag}{' ・「計算できない」の文面あり' if r['gap'] else ''}")
+            # 文面の一致は意味を読まない（「ATR10 は取得できている。ただし高安は取得できていない」も当たる）。当たった行を添えて、読む人が判断する
+            quote = r["gap_line"][:60] + ("…" if len(r["gap_line"]) > 60 else "")
+            print(f"  {r['day']}: atr_table={r['atr_table'] or '行なし'}{lag}"
+                  + (f" ・「計算できない」の文面あり（当たった行: {quote}）" if r["gap"] else ""))
+        print("\n表のどの版を読んだか（表を開けたと書いた日。本文に写された atr10 の値を、表の git の履歴と突き合わせる。"
+              f"一致が {MIN_MATCH} 資産未満の日は「分からない」）")
+        versions = table_versions()
+        if not versions:
+            print("  表の版の履歴を読めない（git の履歴が無い場所で動かしている）")
+        elif len(opened):
+            print("\n".join(table_read_lines(list(opened["day"]), texts, versions)))
 
 
 SECTIONS = {"geometry": geometry, "flips": flips, "direction": direction, "rows": rows, "chase": chase, "weekend": weekend,
