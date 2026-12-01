@@ -400,11 +400,18 @@ def _jst(ts) -> str:
 
 
 def table_read_lines(days: list, texts: dict, versions: list) -> list:
-    """日ごとに、本文が読んだ版と、その日の定時実行（07:00 JST）の時点でいちばん新しかった版を比べた行を返す。"""
+    """日ごとに、本文が読んだ版と、その日の定時実行（07:00 JST）の時点でいちばん新しかった版を比べた行を返す。
+
+    days は、本文が「表を開けた」と書いた日（古い順）。古い版を読んだ日は、その版が「前に表を開けた朝の定時実行の時点で
+    いちばん新しかった版」と同じかも数える（2026-12-02 追加。11/30・12/01・12/02 と3日続けてそうだった。changelog (23)）。
+    """
     order = {v["sha"]: i for i, v in enumerate(versions)}
     lines, fresh, stale, unknown = [], 0, 0, 0
+    same_as_prev, other, no_compare = [], [], []        # 古い版を読んだ日の内訳
+    prev_run = None                                     # 前に表を開けた朝の定時実行の時刻
     for day in days:
         run = pd.Timestamp(f"{day} {RUN_HOUR_JST:02d}:00", tz="Asia/Tokyo").tz_convert("UTC")
+        before, prev_run = prev_run, run
         known = [v for v in versions if v["at"] <= run]
         hit, n = quoted_version(texts[day], known)
         if not known or not hit:
@@ -427,7 +434,19 @@ def table_read_lines(days: list, texts: dict, versions: list) -> list:
             hours = (run - latest["at"]).total_seconds() / 3600
             lines.append(head + f" = {'少なくとも ' if len(hit) > 1 else ''}{behind} つ前の版"
                                 f"（その時点でいちばん新しい版は {latest['sha']}・{_jst(latest['at'])} 作成・定時実行の {hours:.1f} 時間前）")
+            prev_latest = None if before is None else next((v for v in reversed(versions) if v["at"] <= before), None)
+            if prev_latest is None or len(hit) > 1:     # 前に開けた朝が無い・その時点で表がまだ無い・本文から版を1つに決められない
+                no_compare.append(day)
+            elif prev_latest["sha"] == read["sha"]:
+                same_as_prev.append(day)
+            else:
+                other.append(day)
     lines.append(f"  いちばん新しい版を読んだ日 {fresh} / 古い版を読んだ日 {stale} / 分からない日 {unknown}")
+    if stale:
+        lines.append(f"  古い版を読んだ {stale} 日のうち、前に表を開けた朝の定時実行の時点でいちばん新しかった版を読んだ日 {len(same_as_prev)}"
+                     + (f"（{'・'.join(same_as_prev)}）" if same_as_prev else "")
+                     + f" / それとも違う版を読んだ日 {len(other)}" + (f"（{'・'.join(other)}）" if other else "")
+                     + f" / 比べられない日 {len(no_compare)}")
     return lines
 
 
