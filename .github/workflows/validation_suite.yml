@@ -192,3 +192,29 @@ jobs:
             results/ablation_comparison_summary.json
             results/shadow_weighted_signals.csv
             reports/audit/*_adversarial_review.md
+
+  # 2026-12-01: pandas が「次の大きな版（4）で例外にする」と予告している呼び方（Pandas4Warning）を、週に1回、誤りとして回す。
+  # PR と push の試験（tests.yml）は、警告では赤にしない（pandas の小さな版が上がっただけで、取込のデータだけの PR が
+  # 止まるのを避けるため。docs/operations_runbook.md §1k）。その代わりに、ここが赤になる。
+  # 上のジョブ（全レイヤーの実行）とは別のジョブ: 片方が落ちても、もう片方は最後まで走る。鍵は使わない。
+  # 赤になったら: ログの「E  pandas.errors.Pandas4Warning: …」の行が理由、すぐ上の「src/….py:行: in 関数」の行が場所（§1k「2026-12-01 の続き」）。
+  # 見えるのは試験が通る経路だけ。本番でしか通らない形は、定期実行のログを数える（同じ節の「ログで数える」）。
+  # requirements.txt の pandas の上限（<4）を外すときは、この指定も見直す（Pandas4Warning は 3.x の名前）。
+  pandas4-warnings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run pytest with Pandas4Warning as an error (pandas 4 で例外になる呼び方の見張り)
+        run: python -m pytest -q -W error::pandas.errors.Pandas4Warning

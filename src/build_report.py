@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from blank_fill import fill_blank
+
 
 RESULTS_DIR = Path("results")
 REPORTS_DIR = Path("reports")
@@ -35,7 +37,7 @@ def markdown_table(df: pd.DataFrame, columns: list[str] | None = None, empty: st
     if view.empty:
         return empty
 
-    formatted = view.fillna("").astype(str)
+    formatted = fill_blank(view).astype(str)
     headers = list(formatted.columns)
     lines = [
         "| " + " | ".join(headers) + " |",
