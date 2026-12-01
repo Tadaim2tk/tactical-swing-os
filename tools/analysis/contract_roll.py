@@ -326,7 +326,9 @@ def weekly_section(record: pd.DataFrame, alt: pd.DataFrame, frames: dict, alt_fr
     out = ["\n## 週（月曜〜日曜）の「確定＋含み」の変化（定義は src/open_book.py。%s までの値。進行中の週は途中の値）" % as_of.strftime("%Y-%m-%d")]
 
     def part(sim, group):
-        asset = sim["asset"].astype(str).str.strip().str.upper()
+        # 測り直した行の asset は「GOLD#OLD」の形。取引しない資産かどうかは、元の資産の名前で決める
+        # （そのまま比べると、記録の GOLD は外れて、測り直した GOLD だけが残る。#257 Codex P2）。
+        asset = sim["asset"].astype(str).str.strip().str.upper().str.split("#").str[0]
         return sim if group == "全資産" else sim[~asset.isin(context)]
 
     for group in (("全資産", "取引する資産") if context else ("全資産",)):

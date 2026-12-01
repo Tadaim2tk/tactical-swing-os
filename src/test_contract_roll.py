@@ -250,6 +250,20 @@ def test_open_rows_are_marked_on_their_own_bars():
     assert "記録 -0.30R（うち確定 +0.00R）→ そろえると +0.00R（うち確定 +0.00R）（差 +0.30R）" in text
 
 
+def test_context_filter_uses_the_original_asset_of_remeasured_rows():
+    # 取引しない資産に GOLD を入れたら、記録の GOLD も、測り直した GOLD（asset は GOLD#OLD）も、取引する資産から外れる。
+    # 金は、そろえた足の時間決済が 0 でない形にする（1/30 の終値 1040 → 前の限月の値段で 1010 → +0.20R）
+    gold_bars = GOLD.copy()
+    gold_bars.loc[gold_bars["date"] == "2026-01-30", ["high", "close"]] = [1041.0, 1040.0]
+    led = ledger(order("2026-01-23", "BUY", 995, 1000, 950, 1040, "GCF26_5D"), order("2026-01-23", "SELL", 82, 84, 87, 76, asset="WTI"))
+    frames = {"GOLD": gold_bars, "WTI": OIL}
+    text = cr.report(led, _record(led, frames), frames, [roll()], [], weeks=1, context=frozenset({"GOLD"}))
+    everything, traded = text.split("\n取引する資産\n")
+    # 金: 記録 TP1 +0.80R・そろえると +0.20R。原油（測り直さない）: 時間決済 −0.08R、前の週の終わりの含みは −0.40R なので週の変化は +0.32R
+    assert "記録 +1.12R（うち確定 +0.72R）→ そろえると +0.52R（うち確定 +0.12R）（差 -0.60R）" in everything
+    assert "記録 +0.32R（うち確定 -0.08R）→ そろえると +0.32R（うち確定 -0.08R）（差 +0.00R）" in traded
+
+
 def test_report_without_target_rows_says_so():
     frames = {"GOLD": GOLD}
     led = ledger(order("2025-11-03", "BUY", 1, 2, 0, 3))
