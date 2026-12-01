@@ -133,7 +133,7 @@ def price_gaps(prices: Prices, led: pd.DataFrame, target: pd.Period, crypto_pred
     needed         = 価格を使う資産。§1（SL幅÷ATR10）と §5（invalidation の分類）は台帳で注文になった資産、§4 は BTC。
                      価格を取っている資産（ASSETS = src/fetch_market.py が取る10資産）の中だけで数える。台帳には、いまは
                      取っていない資産の注文が残っている（2026-06 の QQQ が1行）。その行は前から測れておらず、今回の欠けではない。
-    missing        = ファイルが無い・読めない資産。その資産のぶんは節が空になる。
+    missing        = ファイルが無い・読めない資産（0 バイトや壊れたファイルを含む）。その資産のぶんは節が空になる。
     stale          = 最後の足が、対象月の最後の注文日（注文が無い月は月末）より PRICE_STALE_DAYS 日以上前の資産と、その最後の足の日付。
                      その資産の月末の ATR10 は、古い足の10本で出てしまう（空にはならないので、数字を見ても気付けない）。
     refetch_failed = 呼んだ側が今回の実行で取り直せなかったと言った資産のうち、needed に入るもの（前に取った写しを使った）。
@@ -144,7 +144,10 @@ def price_gaps(prices: Prices, led: pd.DataFrame, target: pd.Period, crypto_pred
     ref = in_month.max() if len(in_month) else target.end_time.normalize()
     missing, stale = [], {}
     for a in needed:
-        p = prices.get(a)
+        try:
+            p = prices.get(a)
+        except Exception:  # 0 バイトのファイル・壊れたファイル。ここは節の外なので、例外を出すと草稿そのものが出なくなる
+            p = None       # 読めないものは「無い」と数える（節の中では、これまでどおり節ごとに「計算できず」になる）
         if p is None or p.empty:
             missing.append(a)
         elif p.index.max() <= ref - pd.Timedelta(days=PRICE_STALE_DAYS):

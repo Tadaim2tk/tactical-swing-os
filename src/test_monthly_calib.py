@@ -502,6 +502,20 @@ def test_the_assets_counted_here_are_the_assets_the_fetcher_fetches():
     assert sorted(mc.ASSETS) == sorted(fetch_market.ASSETS.values())
 
 
+@pytest.mark.parametrize("content", ["", "これは価格の表ではない\n\x00\x01,,,\n", "date,open,high,low,close\n"])
+def test_an_unreadable_price_file_is_counted_as_missing_and_the_draft_is_still_written(tmp_path, content):
+    """取り直しに失敗して 0 バイトのファイルが残った、など。欠けを数える所は節の外なので、ここで例外を出すと草稿が1行も出ない（#264 Codex P2）。"""
+    root = _root(tmp_path)
+    (root / "data" / "raw" / "WTI.csv").write_text(content, encoding="utf-8")
+    md, R = mc.build(root, "2026-10")
+    assert R["prices"]["missing"] == ["WTI"] and "価格系列が無い資産: WTI" in _head(md)
+    assert "## 決定待ち" in md
+    for h in ["## 0.", "## 1.", "## 2.", "## 3.", "## 4.", "## 5.", "## 6.", "## 7.", "## 8."]:
+        assert h in md, h
+    assert run.main(["--root", str(root), "--month", "2026-10", "--no-fetch", "--no-extend", "--docs"]) == 0
+    assert (root / "docs" / "monthly_calibration_2026-10.md").exists()
+
+
 def test_price_fetch_note_keeps_the_summary_line():
     assert run.step_notes("price fetch", 0, "ok: BTC (BTC-USD) rows=240\nmarket fetch completed: 10/10 assets\n", "") == [
         "price fetch rc=0: market fetch completed: 10/10 assets"]
