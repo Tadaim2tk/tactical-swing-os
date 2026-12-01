@@ -581,8 +581,11 @@ Sheets へ送る行・AI フィードバックの3ファイルを、pandas 2.0.3
 ```bash
 # workflow ごとに、直近の成功した実行のログから「ファイル:行」を数える（例は daily cycle）
 id=$(gh run list --workflow daily_cycle.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run view "$id" --log | grep Pandas4Warning | sed -E 's#^.*/tactical-swing-os/##' | cut -d: -f1-2 | sort | uniq -c
+gh run view "$id" --log | grep ': Pandas4Warning: ' | sed -E 's#^.*/tactical-swing-os/##' | cut -d: -f1-2 | sort | uniq -c
 ```
+
+警告の行は `ファイル:行: Pandas4Warning: 文` の形をしている。`Pandas4Warning` の語だけで探すと、その語を含むコマンドの表示（validation suite の
+`pandas4-warnings` ジョブの `-W error::pandas.errors.Pandas4Warning`）まで当たるので、前後の `: ` まで含めて探す。
 
 2026-12-01 に 26 本の workflow を数えた。警告があったのは daily cycle（`build_report.py`・`sync_to_sheets.py`）と、dashboard・narrative lookahead audit・
 週次の validation suite（`build_ai_feedback.py`。validation suite の最後の実行は 11/29 で #252 より前なので、そのログには名前の呼び方の警告も残っている）。
@@ -601,6 +604,9 @@ PYTHONWARNINGS=default::DeprecationWarning python src/build_dashboard.py
 2026-12-01 は、手元の写し（鍵なし）で daily cycle の 13 ステップと、dashboard・週次の 34 ステップをこれで回し、上の3ファイルのほかに出どころが無いことを
 確かめた。ただし手元には Sheets の鍵が無い: Sheets への同期は読む前に終わり（偽のシートで別に確かめた）、評価は当日の 10 行だけで回っている。
 本番の Sheets のデータを通した確認ではない。
+本番のデータでは、直したあとの validation suite を1回、手で起動して数えた（2026-12-01。Sheets から SIGNALS 1,447 行・EVALUATIONS 1,246 行を読む実行）。
+警告の行は 0（直す前の 11/29 の実行は 1,580 行。うち 16 行が `build_ai_feedback.py` で、残りは #252 が直した名前の呼び方）。これもログの数なので、見えているのは実行したスクリプト自身の行だけ。
+daily cycle の2か所（日次レポート・Sheets への同期）は validation suite では動かないので、直したあとの最初の daily cycle のログで数える。
 
 **まだ残っている弱さ**
 

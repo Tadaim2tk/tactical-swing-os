@@ -216,5 +216,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      - name: Run pytest with Pandas4Warning as an error (pandas 4 で例外になる呼び方の見張り)
+      # ステップ名に警告の型の名前を書かない: `gh run view --log` は各行の先頭にステップ名を付けるので、
+      # ログをその名前で探すと、このステップの行が全部当たってしまう（2026-12-01、初回の実行で気づいた）。
+      - name: Run pytest, pandas 4 deprecations as errors (pandas 4 で例外になる呼び方の見張り)
         run: python -m pytest -q -W error::pandas.errors.Pandas4Warning
