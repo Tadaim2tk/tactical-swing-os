@@ -478,12 +478,18 @@ Dashboard の執行シミュレーションは、**決着した擬似取引の�
 （[weekly_readout_2026-11-27.md](weekly_readout_2026-11-27.md) §7.3）。規則だけがあって、計算の材料が渡っていなかった。
 所有者が 2026-11-27 に「渡す」と決めた。
 
-- **表**: `data/atr10_reference.csv`。1資産1行で `asset, as_of, close, atr10, atr10_pct, updated_at_utc`。
+- **表**: `data/atr10_reference.csv`。1資産1行で `asset, as_of, close, atr10, atr10_pct, updated_at_utc, contract, contract_month`
+  （末尾の2列は 2026-12-01 に足した。先物の4資産だけに入る）。
   朝の判断が読む場所は `https://raw.githubusercontent.com/Tadaim2tk/tactical-swing-os/main/data/atr10_reference.csv`。
 - **作る人**: workflow `atr_reference`（cron 05:40 UTC。GitHub の遅れで、実際は夕方〜夜の JST）。手で作るなら
-  `python src/fetch_market.py && python tools/atr_reference.py`。
+  `python src/fetch_market.py && python tools/futures_contracts.py && python tools/atr_reference.py`
+  （限月の記録を先に動かす。表の限月の列は、その晩の観測の写し `results/futures_contracts_observed.json` から取る）。
 - **定義**: 執行シミュレーションと同じ ATR10（`atr_at_decision`）を、**確定した最後の足**まで（`bar_is_final`）で計算する。
   形成途中の足は使わない。
+- **限月の列**（先物の GOLD・WTI・SPX・NASDAQ）: `contract` は、採点に使う系列がいま指している限月の符号（GCG27）、`contract_month` は
+  その月（2027-02）。**先物の `close` は、その限月の `as_of` の日の終値。** ふだんは系列の足の終値と同じ。限月が替わった直後の晩だけ、
+  系列の確定した最後の足がまだ前の限月の値なので、限月別の足の同じ日の終値に置き換わる（列の限月と、値の限月をそろえるため）。
+  `atr10` は系列の足のまま。限月を確かめられなかった晩は、限月の列は前回のまま残り、workflow のログに警告が出る。
 
 読むときの注意:
 
@@ -494,7 +500,7 @@ Dashboard の執行シミュレーションは、**決着した擬似取引の�
 | 行が無いことがある | 一度も計算できていない資産は、行そのものが無い |
 | 祝日の足は付け替わる | 2026-11-26（感謝祭）の先物の足は、翌日の昼には独立した足として配られ、夕方には 11/27 の足にまとめ直されていた。確定前の足を使わないのはこのため |
 | 週末をまたいだ足は、取るたびに値が違うことがある | 2026-11-27（金）の金の足は、土曜と日曜の取得で、12月限の値（終値 3639.6）と2月限の値（3668.5）が入れ替わった。金曜の足は日曜には確定扱いになるので、日曜の夜の版の GOLD の行に、2月限の値の足が1本混ざった（atr10 129.15。次の版で 126.22）。次の更新で直る |
-| 先物は限月が替わる | GOLD・WTI・SPX・NASDAQ の系列（GC=F・CL=F・ES=F・NQ=F）は、継ぎ目を調整しないつなぎ足で、表には限月の列が無い。2026-11-30 の足から金は2月限（12月限との差 28.9）。いま指している限月は `yf.Ticker("GC=F").info["underlyingSymbol"]`。どの足がどちらの限月かは、限月別の足（`GCZ26.CMX`・`GCG27.CMX`）と四本値を並べると分かる。経緯と案は changelog (23) |
+| 先物は限月が替わる | GOLD・WTI・SPX・NASDAQ の系列（GC=F・CL=F・ES=F・NQ=F）は、継ぎ目を調整しないつなぎ足。2026-11-30 の足から金は2月限（12月限との差 28.9）。いま指している限月は表の `contract` に出る（2026-12-01 から）。替わった日と段差は `data/futures_contracts.csv`（§1l）。判断が、表の限月と違う限月の値段で水準を書くと、帯・SL・TP が段差のぶんずれる |
 | 朝の判断が1つ前の版を読むことがある | 2026-11-30 と 12-01 は、夜に更新した版ではなく、その前の版の値が本文に書かれていた。どの版を読んだかは `python tools/analysis/weekly_2026_11_27.py notes`（git の履歴がある場所で動かす）。経緯と案は changelog (23) |
 
 - この workflow が赤でも、朝の判断は止まらない（前の日の表を読む。本文は「表を開けなかった日は推定で置く」と決めている）。
