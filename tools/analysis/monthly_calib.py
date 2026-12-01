@@ -16,7 +16,8 @@
   7 win_prob の較正（月別）
   8 対象月の介入の前後14日
 数値の採否・ルール変更は書かない。それは人間の仕事（文書末尾の「決定待ち」）。
-価格系列(data/raw)が無い環境では ATR を使う節を「計算できず」と書いて続行する。
+価格系列(data/raw)が無い環境では ATR を使う節を「計算できず」と書いて続行する。そのときは草稿の先頭に、欠けている資産と、
+空になる節を書く（2026-12-01 の月次は、価格系列の無い環境で作られた草稿が、先頭に何の印も無いまま PR された）。
 """
 from __future__ import annotations
 
@@ -121,6 +122,58 @@ class Prices:
         return atr_at_decision(o, anchor_idx)
 
 
+# 価格系列の最後の足が、対象月の最後の注文日よりこれ以上前なら「古い」と数える。
+# 休場をはさんでも、隣り合う足は 4 日までしか空かない（木曜が祝日で金曜から月曜、など）。5 日以上は休場では説明できない。
+PRICE_STALE_DAYS = 5
+
+
+def price_gaps(prices: Prices, led: pd.DataFrame, target: pd.Period, crypto_predictions: bool, refetch_failed=None) -> dict:
+    """価格系列(data/raw)の欠けを数える。草稿の先頭の注意書きと、呼んだ側の警告に使う。
+
+    needed         = 価格を使う資産。§1（SL幅÷ATR10）と §5（invalidation の分類）は台帳で注文になった資産、§4 は BTC。
+                     価格を取っている資産（ASSETS = src/fetch_market.py が取る10資産）の中だけで数える。台帳には、いまは
+                     取っていない資産の注文が残っている（2026-06 の QQQ が1行）。その行は前から測れておらず、今回の欠けではない。
+    missing        = ファイルが無い・読めない資産（0 バイトや壊れたファイルを含む）。その資産のぶんは節が空になる。
+    stale          = 最後の足が、対象月の最後の注文日（注文が無い月は月末）より PRICE_STALE_DAYS 日以上前の資産と、その最後の足の日付。
+                     その資産の月末の ATR10 は、古い足の10本で出てしまう（空にはならないので、数字を見ても気付けない）。
+    refetch_failed = 呼んだ側が今回の実行で取り直せなかったと言った資産のうち、needed に入るもの（前に取った写しを使った）。
+    """
+    orders = led[led["order"]]
+    needed = sorted((set(orders["asset"].dropna().astype(str)) & set(ASSETS)) | ({"BTC"} if crypto_predictions else set()))
+    in_month = orders[orders["month"] == target]["date"]
+    ref = in_month.max() if len(in_month) else target.end_time.normalize()
+    missing, stale = [], {}
+    for a in needed:
+        try:
+            p = prices.get(a)
+        except Exception:  # 0 バイトのファイル・壊れたファイル。ここは節の外なので、例外を出すと草稿そのものが出なくなる
+            p = None       # 読めないものは「無い」と数える（節の中では、これまでどおり節ごとに「計算できず」になる）
+        if p is None or p.empty:
+            missing.append(a)
+        elif p.index.max() <= ref - pd.Timedelta(days=PRICE_STALE_DAYS):
+            stale[a] = p.index.max().date().isoformat()
+    return {"needed": needed, "missing": missing, "stale": stale, "ref": pd.Timestamp(ref).date().isoformat(),
+            "refetch_failed": sorted((set(refetch_failed or []) & set(needed)) - set(missing))}
+
+
+def price_gap_lines(gaps: dict, month: str) -> list:
+    """price_gaps の結果を、草稿の先頭に置く注意書きにする。欠けが無ければ空のリスト。"""
+    if not (gaps["missing"] or gaps["stale"] or gaps["refetch_failed"]):
+        return []
+    lines = ["**注意: この草稿は、価格系列（data/raw）が欠けたまま作られた。下の資産のぶんは、数字が空か、古い足で計算されている。**", ""]
+    if gaps["missing"]:
+        lines.append(f"- 価格系列が無い資産: {', '.join(gaps['missing'])}")
+    if gaps["stale"]:
+        lines.append("- 価格系列が古い資産（最後の足の日付）: " + ", ".join(f"{a}（{d}）" for a, d in gaps["stale"].items())
+                     + f"。対象月の最後の注文日は {gaps['ref']}")
+    if gaps["refetch_failed"]:
+        lines.append(f"- 今回の実行で取り直せなかった資産（前に取った写しを使った）: {', '.join(gaps['refetch_failed'])}")
+    lines += ["- 影響を受ける節: §1 の「申告SL幅÷ATR10」、§4 の機械判定、§5 の分類",
+              f"- 直し方: 価格を取れる環境で `python tools/monthly_calibration_run.py --month {month} --no-extend --docs` を回し直す"
+              "（この道具は、数字を出す前に `src/fetch_market.py` で価格系列を取り直す）", ""]
+    return lines
+
+
 def fire_window_start(checks: pd.DataFrame, signal_id: str, check_date: pd.Timestamp, signal_date: pd.Timestamp) -> pd.Timestamp:
     """fired と答えた確認について、「これより後に発動した」と言える日を返す。
 
@@ -132,8 +185,12 @@ def fire_window_start(checks: pd.DataFrame, signal_id: str, check_date: pd.Times
     return prior["check_date"].max() if len(prior) else signal_date
 
 
-def build(root: Path, month: str) -> tuple[str, dict]:
-    """対象月 (YYYY-MM) の草稿 markdown と、節ごとの数値 dict を返す。"""
+def build(root: Path, month: str, refetch_failed=None) -> tuple[str, dict]:
+    """対象月 (YYYY-MM) の草稿 markdown と、節ごとの数値 dict を返す。
+
+    refetch_failed は、呼んだ側が今回の実行で取り直せなかった価格系列の資産名（tools/monthly_calibration_run.py が渡す。
+    直接呼ぶときは None）。草稿の先頭の注意書きに出すだけで、数字の出し方は変えない。
+    """
     target = pd.Period(month, freq="M")
     led = _read(root, "data/signal_log.csv")
     sim = _read(root, "data/execution_simulation.csv")
@@ -168,6 +225,11 @@ def build(root: Path, month: str) -> tuple[str, dict]:
     if not sc.empty:
         sc["date"] = pd.to_datetime(sc["date"], errors="coerce")
     prices = Prices(root)
+    # 価格系列が欠けたまま作った草稿は、先頭でそう言う（節の中の「計算できず」は、読み飛ばされた）。
+    gaps = price_gaps(prices, led, target, crypto_predictions=not _read(root, "data/crypto_predictions_weekly.csv").empty,
+                      refetch_failed=refetch_failed)
+    R["prices"] = gaps
+    out.extend(price_gap_lines(gaps, month))
 
     # ---------------------------------------------------------------- 0
     def s0():
