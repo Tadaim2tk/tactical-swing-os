@@ -186,3 +186,42 @@ def test_one_failing_asset_is_a_warning_and_all_failing_is_an_error_that_leaves_
     assert fc.main([], fetch_fn=_fetcher({})) == 1
     assert "どの先物も確かめられなかった。記録には触らない" in capsys.readouterr().out
     assert (tmp_path / "data" / "futures_contracts.csv").read_text(encoding="utf-8") == before
+
+
+# --------------------------------------------------------------------------- 今夜の観測の写し（ATR10 の表が読む。2026-12-01）
+def test_observe_returns_the_contracts_own_closes_for_final_bars_only():
+    # 11/30 の晩: 確定した足は 11/24・11/25・11/27。2月限そのものの足の終値を返す（系列の 11/27 は12月限の 3639.6）
+    cont = dict(DEC, **{"2026-11-30": FEB["2026-11-30"]})
+    ob = fc.observe("GOLD", pd.Timestamp("2026-11-30"), _fetcher({"GC=F": (cont, "Gold Feb 27"), "GCG27.CMX": (FEB, "Gold Feb 27")}))
+    assert ob["own_close"] == {"2026-11-24": 3591.1, "2026-11-25": 3564.6, "2026-11-27": 3668.5}
+    # 限月別の足を取れなかった晩は空
+    ob = fc.observe("GOLD", pd.Timestamp("2026-11-30"), _fetcher({"GC=F": (cont, "Gold Feb 27")}))
+    assert ob["own_close"] == {} and ob["own_error"]
+
+
+def test_main_writes_tonights_observation_next_to_the_record(tmp_path, monkeypatch, capsys):
+    import json
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(fc, "_current_utc_date", lambda: pd.Timestamp("2026-11-30"))
+    series = _all_series(dict(DEC, **{"2026-11-30": FEB["2026-11-30"]}))
+    side = tmp_path / "results" / "futures_contracts_observed.json"
+    assert fc.main(["--show"], fetch_fn=_fetcher(series)) == 0 and not side.exists()       # --show は書かない
+    assert fc.main([], fetch_fn=_fetcher(series)) == 0
+    data = json.loads(side.read_text(encoding="utf-8"))
+    assert set(data["assets"]) == set(fc.FUTURES) and data["observed_at_utc"].endswith("Z")
+    gold = data["assets"]["GOLD"]
+    assert (gold["contract"], gold["code"], gold["contract_month"], gold["last_final"]) == ("GCG27.CMX", "GCG27", "2027-02", "2026-11-27")
+    assert gold["own_close"]["2026-11-27"] == 3668.5
+    first = side.read_text(encoding="utf-8")
+    assert fc.main([], fetch_fn=_fetcher(series)) == 0                                      # 記録が変わらない晩も、写しは書く
+    assert "記録は変わらない" in capsys.readouterr().out and side.exists()
+    assert json.loads(side.read_text(encoding="utf-8"))["assets"] == json.loads(first)["assets"]
+    assert fc.main([], fetch_fn=_fetcher({})) == 1 and not side.exists()                   # 確かめられなかった晩は、前の写しを残さない
+
+
+def test_main_can_skip_the_observation_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(fc, "_current_utc_date", lambda: pd.Timestamp("2026-11-30"))
+    series = _all_series(dict(DEC, **{"2026-11-30": FEB["2026-11-30"]}))
+    assert fc.main(["--observed-out", ""], fetch_fn=_fetcher(series)) == 0
+    assert not (tmp_path / "results").exists() and (tmp_path / "data" / "futures_contracts.csv").exists()

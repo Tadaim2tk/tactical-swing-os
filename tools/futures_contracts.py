@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import re
 import sys
 from datetime import datetime, timezone
@@ -63,6 +64,9 @@ MONTH_CODES = {"Jan": ("F", 1), "Feb": ("G", 2), "Mar": ("H", 3), "Apr": ("J", 4
                "Jul": ("N", 7), "Aug": ("Q", 8), "Sep": ("U", 9), "Oct": ("V", 10), "Nov": ("X", 11), "Dec": ("Z", 12)}
 COLUMNS = ["asset", "ticker", "contract", "contract_month", "first_bar", "gap", "gap_pct", "observed_at_utc"]
 OUT_CSV = Path("data/futures_contracts.csv")
+# 今夜の観測の写し（追跡しない。results/*.json は .gitignore）。同じ晩に ATR10 の表（tools/atr_reference.py）が読む
+OBSERVED_JSON = Path("results/futures_contracts_observed.json")
+OWN_CLOSE_DAYS = 15     # 写しに入れる、限月別の足の終値の本数（確定した足の新しいほうから）
 PERIOD = "3mo"
 REL_TOL = 1e-6
 _NAME = re.compile(r"\b(" + "|".join(MONTH_CODES) + r")\s+(\d{2})\s*$")
@@ -146,7 +150,10 @@ def observe(asset: str, today: pd.Timestamp, fetch_fn=fetch) -> dict:
     except Exception as exc:  # noqa: BLE001 - 指す限月は名前から分かっている。足が取れなくても、替わったことは記録する
         own, own_error = {}, str(exc)
     out = {"asset": asset, "ticker": ticker, "contract": symbol, "contract_month": month, "last_final": finals[-1],
-           "own_error": own_error}
+           "own_error": own_error,
+           # 限月別の足の終値（確定した足の日付だけ。新しいほうから OWN_CLOSE_DAYS 本）。ATR10 の表が、限月の列と同じ限月の
+           # 終値を出すのに使う（替わった直後は、系列の確定した最後の足がまだ前の限月の値）
+           "own_close": {d: own[d][3] for d in finals[-OWN_CLOSE_DAYS:] if d in own}}
     out.update(compare(cont, own, finals))
     return out
 
@@ -182,6 +189,15 @@ def to_csv(rows: list) -> str:
     return buf.getvalue()
 
 
+def observed_payload(observations: list, now_utc: str) -> dict:
+    """今夜の観測の写し（ATR10 の表が読む形）。code は限月別の銘柄の、取引所の接尾辞を除いた部分（GCG27）。"""
+    return {"observed_at_utc": now_utc,
+            "assets": {ob["asset"]: {"contract": ob["contract"], "code": ob["contract"].split(".")[0],
+                                     "contract_month": ob["contract_month"], "last_final": ob["last_final"],
+                                     "own_error": ob["own_error"], "own_close": dict(ob.get("own_close") or {})}
+                       for ob in observations}}
+
+
 def update_record(rows: list, observations: list, now_utc: str) -> tuple:
     """前の記録に今夜の観測を重ねる。返すのは (新しい行, 知らせ)。行は書いた順（古い → 新しい）。
 
@@ -215,6 +231,8 @@ def update_record(rows: list, observations: list, now_utc: str) -> tuple:
 def main(argv=None, fetch_fn=None) -> int:
     ap = argparse.ArgumentParser(description="先物の系列がいま指している限月を記録する（観測だけ）")
     ap.add_argument("--show", action="store_true", help="記録せずに、いまの状態と直近の足の一致を出す")
+    ap.add_argument("--observed-out", default=str(OBSERVED_JSON),
+                    help="今夜の観測の写しの書き先（ATR10 の表が読む。追跡しない。空文字なら書かない）")
     args = ap.parse_args(argv)
     today = _current_utc_date()
     fetch_fn = fetch_fn or fetch
@@ -232,13 +250,20 @@ def main(argv=None, fetch_fn=None) -> int:
             tail = list(ob["matched"].items())[-10:]
             print("   直近の確定した足（○ 一致／× 一致しない／－ 限月別の足が無い）: "
                   + " ".join(f"{d[5:]}{marks[m]}" for d, m in tail))
+    observed_out = Path(args.observed_out) if args.observed_out else None
     if not observations:
         print("どの先物も確かめられなかった。記録には触らない")
+        if observed_out is not None and not args.show and observed_out.exists():
+            observed_out.unlink()          # 前の晩の写しを、今夜のものとして読ませない
         return 1
     if args.show:
         return 0
     rows = read_rows(OUT_CSV)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if observed_out is not None:
+        observed_out.parent.mkdir(parents=True, exist_ok=True)
+        observed_out.write_text(json.dumps(observed_payload(observations, now), ensure_ascii=False, indent=1) + "\n",
+                                encoding="utf-8")
     new_rows, notes = update_record(rows, observations, now)
     for line in notes:
         print("記録: " + line)
