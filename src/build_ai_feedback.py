@@ -298,6 +298,18 @@ def combined_market_mode_summary(scores: pd.DataFrame, news: dict) -> str:
     return f"{base} / {suffix}"
 
 
+def set_cell(frame: pd.DataFrame, idx, column: str, value) -> None:
+    """1つのセルに書く。列がまだ無いときは `.loc` で列を足す（ある列への書き込みは、これまでどおり `.at`）。
+
+    `.at` で無い列に書くのは、pandas 3.1 から警告（Pandas4Warning）が出て、pandas 4 では KeyError になる。
+    これまでも pandas は、無い列への `.at` を中で `frame.loc[idx, column] = value` に回していたので、できる表は同じ。
+    """
+    if column in frame.columns:
+        frame.at[idx, column] = value
+    else:
+        frame.loc[idx, column] = value
+
+
 def apply_news_overlay(scores: pd.DataFrame, news: dict) -> pd.DataFrame:
     if scores.empty or not news or numeric_from_mapping(news, "news_confidence", 0.0) <= 0:
         return scores.copy()
@@ -331,10 +343,10 @@ def apply_news_overlay(scores: pd.DataFrame, news: dict) -> pd.DataFrame:
             out.at[idx, "narrative_confidence"] = round(max(proxy_conf, min(100.0, proxy_conf * 0.85 + news_conf * 0.15)), 2)
     for key, value in news.items():
         if key.endswith("_news_score") or key in {"news_confidence", "headline_count"}:
-            out.at[idx, key] = value
-    out.at[idx, "news_narrative_available"] = True
-    out.at[idx, "news_mode_summary"] = news_mode_summary(news)
-    out.at[idx, "narrative_source_mix"] = narrative_source_mix(scores, news)
+            set_cell(out, idx, key, value)
+    set_cell(out, idx, "news_narrative_available", True)
+    set_cell(out, idx, "news_mode_summary", news_mode_summary(news))
+    set_cell(out, idx, "narrative_source_mix", narrative_source_mix(scores, news))
     return out
 
 
