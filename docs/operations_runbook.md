@@ -181,7 +181,7 @@ GPT出力（日次シグナルログ・週次レビュー・crypto週末レビ�
 **週は「予定の土曜」で決める（2026-12-03）。** workflow は `python src/build_weekly_review.py --scheduled-week` を呼ぶ。
 集計するのは、始まった日（UTC）以前でいちばん新しい土曜を終わりにした、日〜土の7日である。
 
-- それまでは「始まった日までの7日」だった。定期実行は土曜 03:10 UTC（12:10 JST）なので、**20 時間 50 分より長く遅れて
+- それまでは「始まった日までの7日」だった。定期実行は土曜 03:10 UTC（12:10 JST）なので、**20 時間 50 分以上遅れて
   日曜（UTC）に始まると、月〜日の7日を集計し、台帳に `week_start` が月曜の行を足す**作りだった。台帳は `week_start` ごとに
   初回だけ保存して上書きしないので、ずれた行は残る（前の日曜が抜け、次の週の行と1日重なる）。
 - そうなった回は、まだ無い（台帳の 13 行は、どれも日〜土）。ただし週次の遅れは 10/17 の 4.5 時間から毎週伸びて 11/28 は
@@ -798,10 +798,11 @@ dashboard（12/01 19:41 → 12/03 02:21 JST = 30.7 時間）と atr_reference（
 | dashboard | **公開 Dashboard が前の日の中身のまま残る。** 12/02 は一日じゅう、12/01 19:41 JST の版だった。土曜の ChatGPT の週次レビューは、このページを照合に読む | する。daily_cycle を手で起動した日は、そのあとに1回: `gh workflow run dashboard.yml --ref main`。リポジトリにも Sheets にも書かず、有料の API も呼ばない。同じ日に定期実行が来ても、作り直されるだけ |
 | atr_reference | 朝の判断が読む表が古いまま | する。02:30 JST の決まり（§1j） |
 | weekly_review | 土曜（UTC）のうちに始まらないと、ずれた週を台帳に足す作りだった。週を予定の土曜で決めるように直した（§1c） | してよい。土曜 21:00 JST を過ぎても始まっていなければ。日曜以降でも同じ週になる |
-| monthly_calibration | 対象の月は「始まった日の前の月」。月の中で遅れるぶんには変わらない。12/01 の回は 12/02 06:49 JST に来た（18.3 時間遅れ） | §1k の決まり（1日の 22:30 JST） |
+| monthly_calibration | GPT 判断の草稿は、対象の月が「始まった日の前の月」。月の中で遅れるぶんには変わらない。機械側のレポート（`build_monthly_calibration.py`）は「始まった日までの 30 日」で、遅れたぶんだけ窓がずれる（成果物だけ。台帳には書かない）。12/01 の回は 12/02 06:49 JST に来た（18.3 時間遅れ） | §1k の決まり（1日の 22:30 JST） |
 | reevaluate_pending | Sheets の再評価が、その日は進まない（`--write-sheets`）。リポジトリには書かない。正はリポジトリ | しない |
 | ai_feedback・latest_evaluations・narrative_lookahead_audit・adversarial_review・narrative_reliability | 成果物（artifact）が出ないだけ。同じものを dashboard が自分の中で作り直す（§1）。narrative_reliability が add するファイルは `.gitignore` の対象で、push まで来ない（§1h） | しない |
 | news_narratives | ナラティブの記録（main への追記）が、その日は増えない | **しない**（有料の API を呼ぶ。同じ日に定期実行も来ると、2回ぶんかかる） |
+| 土曜の提案系8本（reason_code_analysis・rule_update_proposals・model_state_proposals・weights_patch・weight_version_history・auto_calibration_candidates・human_override_analytics・portfolio_layer）と、日曜の validation_suite | 成果物（artifact）が出ないだけ。リポジトリにも Sheets にも書かない。validation_suite が来ない週は、週次の試験と全レイヤーの通し実行が無い | しない（validation_suite は、来ない週が続いたら手で起動してよい） |
 
 **遅れて来た定期実行は、機械生成シグナルの台帳に、同じ日・同じ資産の2行目を足すことがある。**
 `data/generated_signal_log.csv` の `signal_id` には向きと種類が入っている。手で起動した回と、あとから来た回で判定が違うと、
