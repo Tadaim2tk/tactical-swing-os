@@ -37,7 +37,10 @@ jobs:
         run: python src/build_audit_report.py
 
       - name: Build weekly review
-        run: python src/build_weekly_review.py
+        # 週は「予定の土曜」で決める（--scheduled-week）。始まった日で決めると、定期実行が
+        # 日曜（UTC）まで遅れた回で月〜日の週になり、追記型の台帳にずれた行が残る
+        # （runbook §1c・§1m。2026-12-03）。土曜に始まった回の出力は変わらない。
+        run: python src/build_weekly_review.py --scheduled-week
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
