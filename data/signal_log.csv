@@ -1591,3 +1591,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-12-03,20261203_DXY_BUY_PULLBACK,DXY,BUY,B,PULLBACK,104.40,104.60,103.85,105.50,106.00,1.54,0.62,0.44,78,80,31,0.25,MIXED,75,83,77,64,78,78,price_below_103.85_payrolls_FOMC_risk,DXY_5session,partially_verified,chatgpt_app
 2026-12-03,20261203_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.010,5.040,4.920,5.180,5.260,1.48,0.61,0.41,75,77,35,0.25,MIXED,74,80,75,61,76,76,yield_below_4.920_payrolls_FOMC_risk,US10Y_yield_5session,partially_verified,chatgpt_app
 2026-12-03,20261203_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,42,40,79,,MIXED,48,44,45,36,45,48,event_volatility_direction_unclear,VIX_index,partially_verified,chatgpt_app
+2026-12-04,20261204_GOLD_NONE_NO_TRADE,GOLD,NONE,NO_TRADE,NO_TRADE,,,,,,,,,51,44,77,,MIXED,49,56,53,45,58,54,GCZ26_price_unconfirmed,GCZ26,partially_verified,chatgpt_app
+2026-12-04,20261204_BTC_SELL_PULLBACK,BTC,SELL,B,PULLBACK,54000,55000,62500,44000,40000,1.3125,0.58,0.32,68,73,61,0.25,MIXED,64,45,72,66,73,46,high_above_62500,BTCUSD_spot,partially_verified,chatgpt_app
+2026-12-04,20261204_ETH_SELL_PULLBACK,ETH,SELL,B,PULLBACK,1560,1600,1760,1310,1200,1.5,0.61,0.42,73,78,48,0.25,MIXED,67,53,76,70,76,57,high_above_1760,ETHUSD_spot,partially_verified,chatgpt_app
+2026-12-04,20261204_WTI_NONE_NO_TRADE,WTI,NONE,NO_TRADE,NO_TRADE,,,,,,,,,48,42,78,,MIXED,48,50,46,53,52,49,supply_direction_unclear,CLF27,partially_verified,chatgpt_app
+2026-12-04,20261204_USDJPY_BUY_PULLBACK,USDJPY,BUY,B,PULLBACK,160.30,160.60,159.20,162.20,163.00,1.4,0.55,0.23,64,66,54,0.25,MIXED,62,63,65,59,69,63,low_below_159.20_BOJ_risk,USDJPY_spot,partially_verified,chatgpt_app
+2026-12-04,20261204_SPX_NONE_NO_TRADE,SPX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,54,48,71,,MIXED,53,55,52,54,55,53,recovery_conflicts_with_selloff,ESZ26,partially_verified,chatgpt_app
+2026-12-04,20261204_NASDAQ_NONE_NO_TRADE,NASDAQ,NONE,NO_TRADE,NO_TRADE,,,,,,,,,57,51,68,,MIXED,54,53,56,58,59,52,direction_conflict,NQZ26,partially_verified,chatgpt_app
+2026-12-04,20261204_DXY_BUY_PULLBACK,DXY,BUY,B,PULLBACK,104.65,104.85,104.05,105.70,106.20,1.3571,0.54,0.19,61,63,57,0.25,MIXED,59,61,64,57,66,62,low_below_104.05_FOMC_risk,DXY_index,partially_verified,chatgpt_app
+2026-12-04,20261204_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.04,5.08,4.95,5.22,5.30,1.4545,0.56,0.26,67,69,52,0.25,MIXED,63,68,67,62,71,68,low_below_4.95_FOMC_risk,US10Y_yield,partially_verified,chatgpt_app
+2026-12-04,20261204_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,43,37,80,,MIXED,45,48,47,46,51,48,equity_contagion_unconfirmed,VIX_index,partially_verified,chatgpt_app
