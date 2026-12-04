@@ -1601,3 +1601,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-12-04,20261204_DXY_BUY_PULLBACK,DXY,BUY,B,PULLBACK,104.65,104.85,104.05,105.70,106.20,1.3571,0.54,0.19,61,63,57,0.25,MIXED,59,61,64,57,66,62,low_below_104.05_FOMC_risk,DXY_index,partially_verified,chatgpt_app
 2026-12-04,20261204_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.04,5.08,4.95,5.22,5.30,1.4545,0.56,0.26,67,69,52,0.25,MIXED,63,68,67,62,71,68,low_below_4.95_FOMC_risk,US10Y_yield,partially_verified,chatgpt_app
 2026-12-04,20261204_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,43,37,80,,MIXED,45,48,47,46,51,48,equity_contagion_unconfirmed,VIX_index,partially_verified,chatgpt_app
+2026-12-05,20261205_GOLD_NONE_NO_TRADE,GOLD,NONE,NO_TRADE,NO_TRADE,,,,,,,,,46,43,76,,RISK_OFF,49,46,48,50,48,47,conflicting_drivers,GCZ26_price_structure,partially_verified,chatgpt_app
+2026-12-05,20261205_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,NO_TRADE,,,,,,,,,59,57,74,,RISK_OFF,56,38,65,59,66,44,MES_below_50,BTCUSD_ETF_CME_and_price,partially_verified,chatgpt_app
+2026-12-05,20261205_ETH_SELL_PULLBACK,ETH,SELL,B,PULLBACK,1650,1670,1750,1525,1480,1.50,0.58,0.39,72,73,36,0.25,RISK_OFF,65,55,74,68,74,62,price_above_1750_FOMC_risk,ETHUSD_5day_return,partially_verified,chatgpt_app
+2026-12-05,20261205_WTI_SELL_PULLBACK,WTI,SELL,B,PULLBACK,84.8,85.6,89.2,79.6,77.2,1.40,0.55,0.25,65,66,45,0.25,RISK_OFF,60,54,68,61,67,59,price_above_89.2_supply_shock_risk,CL_5day_return,partially_verified,chatgpt_app
+2026-12-05,20261205_USDJPY_NONE_NO_TRADE,USDJPY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,52,49,73,,RISK_OFF,51,53,49,52,54,50,conflicting_policy_drivers,USDJPY_rate_differential,partially_verified,chatgpt_app
+2026-12-05,20261205_SPX_SELL_PULLBACK,SPX,SELL,B,PULLBACK,7360,7400,7580,7100,6980,1.40,0.55,0.26,66,68,44,0.25,RISK_OFF,61,58,69,65,68,64,price_above_7580_FOMC_risk,ES_5day_return,partially_verified,chatgpt_app
+2026-12-05,20261205_NASDAQ_SELL_PULLBACK,NASDAQ,SELL,B,PULLBACK,27200,27400,28450,25575,25000,1.50,0.62,0.52,79,82,28,0.25,RISK_OFF,71,65,81,76,79,70,price_above_28450_FOMC_risk,NQ_5day_return,partially_verified,chatgpt_app
+2026-12-05,20261205_DXY_BUY_PULLBACK,DXY,BUY,B,PULLBACK,104.95,105.15,104.40,105.96,106.35,1.40,0.56,0.27,65,67,43,0.25,RISK_OFF,59,62,66,64,66,63,price_below_104.40_FOMC_risk,DXY_5day_return,partially_verified,chatgpt_app
+2026-12-05,20261205_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.05,5.09,4.97,5.20,5.27,1.30,0.54,0.21,61,63,48,0.25,RISK_OFF,57,60,62,59,64,61,yield_below_4.97_FOMC_risk,US10Y_5day_yield_change,partially_verified,chatgpt_app
+2026-12-05,20261205_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,45,42,79,,RISK_OFF,46,44,53,47,52,49,unstable_volatility_structure,VIX_index_close,partially_verified,chatgpt_app
