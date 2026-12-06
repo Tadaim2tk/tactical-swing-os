@@ -1621,3 +1621,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-12-06,20261206_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,10,10,95,,UNKNOWN,20,20,20,20,20,20,reference_price_missing,DXY_index,unverified,chatgpt_app
 2026-12-06,20261206_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,10,10,95,,UNKNOWN,20,20,20,20,20,20,reference_price_missing,US10Y_yield_pct,unverified,chatgpt_app
 2026-12-06,20261206_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,10,10,95,,UNKNOWN,20,20,20,20,20,20,reference_price_missing,VIX_index,unverified,chatgpt_app
+2026-12-07,20261207_GOLD_NONE_NO_TRADE,GOLD,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,GCZ26,unverified,chatgpt_app
+2026-12-07,20261207_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,BTCUSD_spot,unverified,chatgpt_app
+2026-12-07,20261207_ETH_NONE_NO_TRADE,ETH,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,ETHUSD_spot,unverified,chatgpt_app
+2026-12-07,20261207_WTI_NONE_NO_TRADE,WTI,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,CL_futures,unverified,chatgpt_app
+2026-12-07,20261207_USDJPY_NONE_NO_TRADE,USDJPY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,USDJPY_spot,unverified,chatgpt_app
+2026-12-07,20261207_SPX_NONE_NO_TRADE,SPX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,ES_futures,unverified,chatgpt_app
+2026-12-07,20261207_NASDAQ_NONE_NO_TRADE,NASDAQ,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,NQ_futures,unverified,chatgpt_app
+2026-12-07,20261207_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,DXY_index,unverified,chatgpt_app
+2026-12-07,20261207_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,US10Y_yield_pct,unverified,chatgpt_app
+2026-12-07,20261207_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,0,0,100,,UNKNOWN,0,0,0,0,0,0,price_missing,VIX_index,unverified,chatgpt_app
