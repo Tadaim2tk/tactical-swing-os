@@ -93,7 +93,8 @@ def main() -> int:
 
     ss.del_worksheet(ws)
     new_ws = ss.add_worksheet(title="EVALUATIONS", rows=max(len(new_rows) + 50, 100), cols=max(len(new_header), 1))
-    new_ws.update("A1", [new_header] + new_rows, value_input_option="RAW")
+    # 引数は名前で渡す（gspread 6 で位置引数の順が「値・範囲」に変わった。ここで落ちると、作り直したタブが空のまま残る）。
+    new_ws.update(values=[new_header] + new_rows, range_name="A1", value_input_option="RAW")
     print(f"ok: EVALUATIONS rebuilt: {len(new_rows)} rows x {len(new_header)} cols "
           f"(was {len(data)} x {len(header)})")
     print(f"note: 問題なければ {backup_title} タブは後で削除してよい")
