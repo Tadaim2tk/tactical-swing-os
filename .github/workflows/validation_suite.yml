@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# import された側の行の DeprecationWarning（pandas の Pandas4Warning はその仲間）もログに出す（2026-12-07）。
+# Python の既定では、実行したスクリプト自身の行の警告しかログに出ない。数えるのは、週次の validation suite の
+# pandas4-warnings ジョブ（docs/operations_runbook.md §1k）。警告を出すだけで、処理の結果は変えない。
+env:
+  PYTHONWARNINGS: "default::DeprecationWarning"
+
 jobs:
   validation-suite:
     runs-on: ubuntu-latest
@@ -198,11 +204,15 @@ jobs:
   # 止まるのを避けるため。docs/operations_runbook.md §1k）。その代わりに、ここが赤になる。
   # 上のジョブ（全レイヤーの実行）とは別のジョブ: 片方が落ちても、もう片方は最後まで走る。鍵は使わない。
   # 赤になったら: ログの「E  pandas.errors.Pandas4Warning: …」の行が理由、すぐ上の「src/….py:行: in 関数」の行が場所（§1k「2026-12-01 の続き」）。
-  # 見えるのは試験が通る経路だけ。本番でしか通らない形は、定期実行のログを数える（同じ節の「ログで数える」）。
+  # 試験で見えるのは、試験が通る経路だけ。本番でしか通らない形は、2つめのステップが定期実行のログを数えて拾う
+  # （2026-12-07 追加。同じ節の「ログで数える」）。どちらかが見つけたら、このジョブが赤になる。
   # requirements.txt の pandas の上限（<4）を外すときは、この指定も見直す（Pandas4Warning は 3.x の名前）。
   pandas4-warnings:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read          # ほかの workflow の実行のログを読む（数えるだけ。書かない）
 
     steps:
       - name: Checkout
@@ -220,3 +230,12 @@ jobs:
       # ログをその名前で探すと、このステップの行が全部当たってしまう（2026-12-01、初回の実行で気づいた）。
       - name: Run pytest, pandas 4 deprecations as errors (pandas 4 で例外になる呼び方の見張り)
         run: python -m pytest -q -W error::pandas.errors.Pandas4Warning
+
+      # 各 workflow の main での直近の実行のログを1本ずつ読み、このリポジトリの行（src/・tools/）に予告の警告があれば赤にする。
+      # 上の試験が落ちていても動かす（別々の知らせ）。1本もログを読めなかったときも赤（数えられていないのに緑にしない）。
+      # 表は、この実行の Summary に出る。ライブラリの中の行と、ほかの予告は、表に出すだけで赤にしない。
+      - name: Count pandas 4 deprecation lines in the logs of the scheduled runs (定期実行のログを数える)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/pandas4_log_census.py --fail-on-found --summary "$GITHUB_STEP_SUMMARY"

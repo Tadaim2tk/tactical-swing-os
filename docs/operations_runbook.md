@@ -626,6 +626,17 @@ Sheets へ送る行・AI フィードバックの3ファイルを、pandas 2.0.3
 **ログで数える（どの workflow のどの行が警告を出しているか）**
 
 ```bash
+python tools/pandas4_log_census.py      # Python を動かす workflow の、main での直近の実行を1本ずつ読んで表にする（gh が要る。読むだけ）
+```
+
+2026-12-07 から、同じ道具を、週次の validation suite の `pandas4-warnings` ジョブが2つめのステップとして回す（`--fail-on-found`）。
+このリポジトリの行（`src/`・`tools/`）に Pandas4Warning が1行でもあれば、そのジョブが赤になる。表は、その実行の Summary に出る。
+1本もログを読めなかったときも赤にする（数えられていないのに緑にしない）。ライブラリの中の行と、このリポジトリの行のほかの予告
+（DeprecationWarning・FutureWarning）は、表に出すだけで赤にしない。
+
+1本だけ手で見るときは、次の形でも数えられる（道具は、行の先頭がパスの行だけを数え、ライブラリの中の行を分けている）。
+
+```bash
 # workflow ごとに、直近の成功した実行のログから「ファイル:行」を数える（例は daily cycle）
 id=$(gh run list --workflow daily_cycle.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 gh run view "$id" --log | grep ': Pandas4Warning: ' | sed -E 's#^.*/tactical-swing-os/##' | cut -d: -f1-2 | sort | uniq -c
@@ -651,6 +662,16 @@ PYTHONWARNINGS=default::DeprecationWarning python src/build_dashboard.py
 2026-12-01 は、手元の写し（鍵なし）で daily cycle の 13 ステップと、dashboard・週次の 34 ステップをこれで回し、上の3ファイルのほかに出どころが無いことを
 確かめた。ただし手元には Sheets の鍵が無い: Sheets への同期は読む前に終わり（偽のシートで別に確かめた）、評価は当日の 10 行だけで回っている。
 本番の Sheets のデータを通した確認ではない。
+
+**2026-12-07 から、Python を動かす 24 本の workflow の先頭に `PYTHONWARNINGS: "default::DeprecationWarning"` を置いた。**
+これで、import された側の行の警告も定期実行のログに出る（警告を出すだけで、処理の結果は変えない）。数える道具は、読んだ実行がこの設定つきだったかを
+ログの env の表示から読み、表の「import された側」に「見える／見えない」と出す。設定を入れる前の実行は「見えない」で、その 0 行は「無い」ではない。
+付け忘れた workflow（新しく足したもの・ステップで上書きしたもの）は、PR の試験が見つける（`src/test_workflow_python_warnings.py`）。
+pandas の型の名前（`pandas.errors.Pandas4Warning`）は `PYTHONWARNINGS` に書けない。Python は起動するとき、ライブラリを読めるようになる前にこの設定を読むので、
+`Invalid -W option ignored: invalid module name: 'pandas.errors'` と出て無視される。だから、親の型の DeprecationWarning で指定している。
+月次の道具（`tools/monthly_calibration_run.py`）が中で回す2つ（価格の取り直し・遡及コーパスの延長）は、標準エラーを道具が受け取っていて、ログには
+記録の1行（先頭の行の末尾 160 字）しか出ていなかった。全部の行をそのまま流すようにした（同じ日。記録の行と草稿は変えていない）。
+
 本番のデータでは、直したあとの validation suite を1回、手で起動して数えた（2026-12-01。Sheets から SIGNALS 1,447 行・EVALUATIONS 1,246 行を読む実行）。
 警告の行は 0（直す前の 11/29 の実行は 1,580 行。うち 16 行が `build_ai_feedback.py` で、残りは #252 が直した名前の呼び方）。これもログの数なので、見えているのは実行したスクリプト自身の行だけ。
 daily cycle の2か所（日次レポート・Sheets への同期）は validation suite では動かないので、直したあとの最初の daily cycle のログで数える。
@@ -661,8 +682,13 @@ daily cycle の2か所（日次レポート・Sheets への同期）は validati
 - PR と push の試験は、警告では赤にしない（pandas の小さな版が上がっただけで、取込のデータだけの PR が赤になるのを避けるため）。
   代わりに週に1回、日曜の validation suite の `pandas4-warnings` ジョブが、Pandas4Warning を誤りとして全体の試験を回す（2026-12-01 追加）。
   赤になったら、そのログの `E  pandas.errors.Pandas4Warning: …` の行（理由）と、そのすぐ上の `src/….py:行: in 関数` の行（場所）が、直す一覧になる。
-- その見張りが見るのは、試験が通る経路だけ。本番でしか通らない形（上の2つがそうだった）は、上の「ログで数える」をやらないと分からず、
-  import された側の行はログにも出ない。夜の定期実行に `PYTHONWARNINGS` を付けて数えるところまでは、まだやっていない。
+- 試験で見えるのは、試験が通る経路だけ。本番でしか通らない形（上の2つがそうだった）は、同じジョブの2つめのステップが、定期実行のログを数えて拾う
+  （2026-12-07 追加。上の「ログで数える」）。
+- ログを数える見張りにも限りがある。(1) 数えるのは週に1回、各 workflow の直近の1本だけで、その回のデータが通った経路しか見えない。
+  (2) 月次・週次の workflow は、設定を入れたあとの最初の実行まで「見えない」のまま（表にそう出る）。(3) 実行が1回も無い workflow（datetime audit）と、
+  ログが取れない workflow（2026-12-07 は embedding comparison と sheets maintenance。どちらも最後の実行が 7 月で、ログの保存期限が切れている）は
+  数えられない（表に「数えていない」と出る）。手元で回すと、gh が前に取ったログの写し（`~/.cache/gh`）から読めて、1本多く数えることがある。
+  (4) 所有者のマシンの上で動く処理（Codex の自動化の朝の取込と月次。pandas 2.0.3）は、GitHub のログに出ないので対象の外。
 
 **2026-12-01 の月次: 草稿が、価格系列なしのまま作られていた（2026-12-02 判明・同日修正）**
 
@@ -1013,7 +1039,7 @@ Dashboard を開いて、**この順番**で見る。上ほど「土台の健全
 | Audit Report `WARNING` | datetime不整合や評価欠損 | reports/audit の最新mdを読む |
 | Dashboard workflow が `Upload Pages artifact` で失敗 | 生成物が出ていない（過去の `__main__`脱落のような） | Build dashboard ステップが実ファイルを出したかログ確認 |
 | validation suite が赤 | いずれかのスクリプトが例外 | Step Summary の missing 項目を特定し、該当スクリプトをローカル実行 |
-| validation suite が赤で、落ちたのが `pandas4-warnings` ジョブだけ | pandas が「4 で例外にする」と予告している呼び方が、試験の通る経路に入った（pandas の新しい版が予告を足したか、新しいコードが使った）。いま動いている処理は止まっていない | そのジョブのログの `E  pandas.errors.Pandas4Warning: …` の行（理由）と、すぐ上の `src/….py:行: in 関数` の行（場所）を読み、出力を変えない形で直す（§1k「2026-12-01 の続き」） |
+| validation suite が赤で、落ちたのが `pandas4-warnings` ジョブだけ | pandas が「4 で例外にする」と予告している呼び方が入った（pandas の新しい版が予告を足したか、新しいコードが使った）。1つめのステップ（試験）が赤なら試験の通る経路に、2つめのステップ（定期実行のログを数える）が赤なら本番の経路にある。いま動いている処理は止まっていない。2つめが「ログを1本も読めなかった」で赤のときは、数える側の故障 | 1つめ: そのログの `E  pandas.errors.Pandas4Warning: …` の行（理由）と、すぐ上の `src/….py:行: in 関数` の行（場所）。2つめ: その実行の Summary の表の「このリポジトリの行（直す場所）」。どちらも、出力を変えない形で直す（§1k「2026-12-01 の続き」） |
 | daily_cycle が赤、ログに `ledger freshness ALERT` | 取込の経路が止まった（Codex が本文を読めない／予備の定期タスクが止めてある・承認待ち／ChatGPT 側が出力していない）。または台帳が読めない | §1g の順で確認。欠けた日は `tools/ingest_from_export.py` でまとめて入る |
 | daily_cycle が赤、ログに `ledger freshness could not run` | 鮮度を確認するスクリプトが異常終了した | Ledger freshness ステップのログを読む。手元で `python tools/ledger_freshness.py` |
 | daily_cycle（または news narratives・weekly review）が赤、ログに `could not push to main after 5 attempts` か `remote rejected` | 別の定期実行と同じ瞬間に push して、5回とも弾かれた。または取り込みが衝突した | **その日のうちに**同じ run を再実行する（§1h）。衝突なら、どの実行が同じファイルを書いたかをログで確かめてから |

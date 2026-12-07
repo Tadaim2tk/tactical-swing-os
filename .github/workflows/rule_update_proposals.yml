@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# import された側の行の DeprecationWarning（pandas の Pandas4Warning はその仲間）もログに出す（2026-12-07）。
+# Python の既定では、実行したスクリプト自身の行の警告しかログに出ない。数えるのは、週次の validation suite の
+# pandas4-warnings ジョブ（docs/operations_runbook.md §1k）。警告を出すだけで、処理の結果は変えない。
+env:
+  PYTHONWARNINGS: "default::DeprecationWarning"
+
 jobs:
   rule-update-proposals:
     runs-on: ubuntu-latest
