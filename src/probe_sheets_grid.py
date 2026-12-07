@@ -6,6 +6,10 @@
     右へ書くことになる。Google がこれを拒むのか（`exceeds grid limits`）、受け付けて列を増やすのかは、公式の説明に
     書かれていない（2026-12-08 の時点で、同期している 4 枚はどれも「列数 = 見出しの幅」）。
 
+結果（2026-12-08・本番のブックで 1 回）
+    Google は拒まなかった。列数 3 のタブへ `A1:E1` を書くと、列が 5 に増えて通った。列が増えた日の同期（本番と同じ関数）も通った。
+    記録は docs/operations_runbook.md §1k。Google の動きが変わっていないかを確かめ直すときは、同じ手順でもう一度動かす。
+
 やり方（試験用のタブを 1 枚だけ作り、最後に消す。ほかのタブには書かない・中身も読まない）
     1. 試験用のタブを作る（名前は `ZZ_GRID_PROBE_<UTC の時刻>_<乱数>`。20 行 × 8 列）。
     2. 同期の 1 晩め: 3 列の CSV を、本番と同じ関数で入れる（見出しを入れる → 行を足す → 列数を 3 まで刈り込む）。
@@ -425,10 +429,13 @@ def summary_lines(report: dict) -> list[str]:
         lines.append(f"probe: 残っていた試験用タブ: {report.get('leftover_tabs')} → いま残っているもの: {cleanup.get('remaining_tabs')}")
     else:
         answers = report.get("answers") or {}
+        third = words[answers.get(ANSWERS[2])]
+        if answers.get(ANSWERS[1]) is False and answers.get(ANSWERS[2]) is None:
+            third = "確かめていない（2 が「いいえ」なので、要らない）"       # 「分からなかった」（確かめようとして、できなかった）とは別
         lines += [
             f"probe: 答え 1) 列数の外への values.update を、Google は拒むか: {words[answers.get(ANSWERS[0])]}",
             f"probe: 答え 2) CSV の列が増えた日の同期（本番と同じ関数）は、失敗するか: {words[answers.get(ANSWERS[1])]}",
-            f"probe: 答え 3) 先に列を足せば通るか（2 が「はい」のときだけ確かめる）: {words[answers.get(ANSWERS[2])]}",
+            f"probe: 答え 3) 先に列を足せば通るか（2 が「はい」のときだけ確かめる）: {third}",
         ]
     if cleanup.get("create_attempted") or report.get("mode") == "sweep":
         lines.append("probe: 後片付け: 試験用のタブは{}・ほかのタブの並びは{}".format(

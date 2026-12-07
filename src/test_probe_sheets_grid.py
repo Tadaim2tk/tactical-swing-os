@@ -356,7 +356,25 @@ def test_when_google_accepts_and_grows_the_grid_the_probe_says_the_sync_passes(o
     assert steps["look_after_night_2"]["header"] == WIDE and steps["look_after_night_2"]["rows_with_data"] == 4
     assert report["cleanup"]["verified"] is True and book.others() == before and TITLE not in book.titles()
     out = capsys.readouterr().out
-    assert "Google は拒むか: いいえ" in out and "失敗するか: いいえ" in out and "通るか（2 が「はい」のときだけ確かめる）: 分からなかった" in out
+    assert "Google は拒むか: いいえ" in out and "失敗するか: いいえ" in out
+    # 3 つめは、確かめる必要が無かった。「分からなかった」（確かめようとして、できなかった）とは書かない
+    assert "通るか（2 が「はい」のときだけ確かめる）: 確かめていない（2 が「いいえ」なので、要らない）" in out
+    assert "分からなかった" not in out
+
+
+@pytest.mark.parametrize("second, third, words", [
+    (False, None, "確かめていない（2 が「いいえ」なので、要らない）"),
+    (None, None, "分からなかった"),                                  # 2 が出なかった。3 は、要るかどうかも分からない
+    (True, None, "分からなかった"),                                  # 要るのに、確かめられなかった
+    (True, True, "はい"),
+    (True, False, "いいえ"),
+])
+def test_the_third_answer_tells_not_needed_from_not_found_out(second, third, words):
+    report = {"mode": "run", "cleanup": {},
+              "answers": {"google_refuses_update_outside_grid": second, "nightly_sync_fails_when_a_column_is_added": second,
+                          "adding_columns_first_makes_it_pass": third}}
+    line = next(line for line in probe.summary_lines(report) if line.startswith("probe: 答え 3)"))
+    assert line == f"probe: 答え 3) 先に列を足せば通るか（2 が「はい」のときだけ確かめる）: {words}"
 
 
 @pytest.mark.parametrize("google", ["refuses", "grows"])
