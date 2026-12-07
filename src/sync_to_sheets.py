@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from blank_fill import fill_blank
+
 
 CONFIG_PATH = Path("config/sheets_schema.json")
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
@@ -82,7 +84,7 @@ def normalized_column_map(columns: list[str]) -> dict[str, str]:
 
 def read_csv(path: Path) -> pd.DataFrame:
     df = pd.read_csv(path)
-    return df.fillna("")
+    return fill_blank(df)
 
 
 def key_candidates_for(sheet_name: str) -> list[list[str]]:

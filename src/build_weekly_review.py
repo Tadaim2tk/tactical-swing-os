@@ -11,6 +11,7 @@ import pandas as pd
 
 import evaluation_loader
 from score_prediction_log import normalize_side
+from time_utils import now_utc
 
 
 RESULTS_DIR = Path("results")
@@ -62,11 +63,40 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Tactical Swing OS weekly review.")
     parser.add_argument("--start", help="Start date in YYYY-MM-DD format")
     parser.add_argument("--end", help="End date in YYYY-MM-DD format")
+    parser.add_argument(
+        "--scheduled-week",
+        action="store_true",
+        help="Review the scheduled Sun..Sat week: it ends on the latest Saturday on or before today (UTC)",
+    )
     return parser.parse_args()
 
 
 def default_period() -> tuple[pd.Timestamp, pd.Timestamp]:
     end = pd.Timestamp(datetime.now().date())
+    start = end - pd.Timedelta(days=6)
+    return start, end
+
+
+# 週次の定期実行は土曜（cron "10 3 * * 6" = 土曜 03:10 UTC）。月曜=0 の数え方で土曜は 5。
+SCHEDULED_WEEK_END_WEEKDAY = 5
+
+
+def scheduled_period(today: pd.Timestamp | None = None) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """週次の定期実行が集計する「予定の週」（日〜土）を返す。
+
+    終わりは、today（省略時は UTC の今日）以前でいちばん新しい土曜。土曜に始まった回では
+    default_period() と同じ7日になる。
+
+    default_period() は「始まった日」を終わりにするので、定期実行が日曜（UTC）まで遅れると
+    月〜日の週になり、追記型の台帳（data/weekly_review_log.csv。鍵は week_start）に、
+    ずれた週の行が残る。こちらは始まった日が何曜でも同じ週を返すので、遅れて来た回も、
+    手で起動した回も、台帳の鍵が変わらない（runbook §1c）。
+    """
+    if today is None:
+        today = pd.Timestamp(now_utc().date())
+    today = pd.Timestamp(today).normalize()
+    days_after_saturday = (today.weekday() - SCHEDULED_WEEK_END_WEEKDAY) % 7
+    end = today - pd.Timedelta(days=days_after_saturday)
     start = end - pd.Timedelta(days=6)
     return start, end
 
@@ -728,7 +758,17 @@ def build_review(start: pd.Timestamp, end: pd.Timestamp) -> tuple[pd.DataFrame, 
 
 def main() -> int:
     args = parse_args()
-    if args.start and args.end:
+    if args.scheduled_week and (args.start or args.end):
+        raise ValueError("--scheduled-week cannot be combined with --start/--end")
+    if args.scheduled_week:
+        today = pd.Timestamp(now_utc().date())
+        start, end = scheduled_period(today)
+        # 遅れて始まった回かどうかを、ログで読めるようにする（0 なら土曜に始まった回）。
+        print(
+            f"scheduled week: {start:%Y-%m-%d}..{end:%Y-%m-%d} "
+            f"(started {(today - end).days} day(s) after that Saturday; today is {today:%Y-%m-%d} in UTC)"
+        )
+    elif args.start and args.end:
         start = pd.Timestamp(args.start)
         end = pd.Timestamp(args.end)
     else:

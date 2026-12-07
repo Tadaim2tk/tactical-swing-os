@@ -114,6 +114,51 @@ def test_table_read_lines_compare_with_the_newest_version_at_the_morning_run():
     assert lines[6] == "  いちばん新しい版を読んだ日 2 / 古い版を読んだ日 2 / 分からない日 2"
 
 
+def test_table_read_lines_say_whether_a_stale_read_is_the_version_that_was_newest_at_the_previous_open():
+    a = "| GOLD | 126.37 |\n| BTC | 3376.10 |\n| ETH | 108.55 |\n| WTI | 3.346 |"
+    b = "| GOLD | 129.15 |\n| BTC | 3215.10 |\n| ETH | 103.03 |\n| WTI | 3.347 |"
+    c = "| GOLD | 126.22 |\n| BTC | 3213.70 |\n| ETH | 102.40 |\n| WTI | 3.347 |"
+    mod, vs = _mod(), _versions()
+    # 11/29 はいちばん新しい版。11/30 と 12/01 は、前に開けた朝（11/29・11/30 の 07:00 JST）の時点でいちばん新しかった版
+    days = ["2026-11-29", "2026-11-30", "2026-12-01"]
+    lines = mod.table_read_lines(days, dict(zip(days, [a, a, b])), vs)
+    assert lines[-2] == "  いちばん新しい版を読んだ日 1 / 古い版を読んだ日 2 / 分からない日 0"
+    assert lines[-1] == ("  古い版を読んだ 2 日のうち、前に表を開けた朝の定時実行の時点でいちばん新しかった版を読んだ日 2"
+                         "（2026-11-30・2026-12-01） / それとも違う版を読んだ日 0 / 比べられない日 0")
+    # 12/02 に2つ前の版（aaaaaaa）を読んだ日は、前に開けた朝（12/01）の時点の版（ccccccc）とも違う
+    days = ["2026-12-01", "2026-12-02"]
+    lines = mod.table_read_lines(days, dict(zip(days, [c, a])), vs)
+    assert lines[1].startswith("  2026-12-02: aaaaaaa（11/28 23:29 JST 作成）と 4 資産が一致 = 2 つ前の版")
+    assert lines[-1] == ("  古い版を読んだ 1 日のうち、前に表を開けた朝の定時実行の時点でいちばん新しかった版を読んだ日 0"
+                         " / それとも違う版を読んだ日 1（2026-12-02） / 比べられない日 0")
+    # 前に表を開けた朝が無い日（最初の日）は、比べられない。あいだに開けなかった日があれば、その前の開けた朝と比べる
+    lines = mod.table_read_lines(["2026-11-30"], {"2026-11-30": a}, vs)
+    assert lines[-1].endswith("読んだ日 0 / それとも違う版を読んだ日 0 / 比べられない日 1")
+    days = ["2026-11-29", "2026-12-02"]                           # 11/30・12/01 は表を開けなかった（days に入らない）
+    lines = mod.table_read_lines(days, dict(zip(days, [a, a])), vs)
+    assert lines[-1] == ("  古い版を読んだ 1 日のうち、前に表を開けた朝の定時実行の時点でいちばん新しかった版を読んだ日 1"
+                         "（2026-12-02） / それとも違う版を読んだ日 0 / 比べられない日 0")
+
+
+def test_table_read_lines_leave_the_second_line_out_when_no_morning_read_a_stale_version():
+    a = "| GOLD | 126.37 |\n| BTC | 3376.10 |\n| ETH | 108.55 |\n| WTI | 3.346 |"
+    lines = _mod().table_read_lines(["2026-11-29"], {"2026-11-29": a}, _versions())
+    assert lines[-1] == "  いちばん新しい版を読んだ日 1 / 古い版を読んだ日 0 / 分からない日 0"
+    assert len(lines) == 2
+
+
+def test_table_read_lines_do_not_compare_when_the_text_cannot_tell_two_stale_versions_apart():
+    import pandas as pd
+
+    vs = _versions() + [{"sha": "ddddddd", "at": pd.Timestamp("2026-12-01 17:31", tz="UTC"),
+                         "atr10": {"GOLD": 130.28, "BTC": 3005.5, "ETH": 90.792, "WTI": 3.42}}]
+    shared = "WTI 3.347 / USDJPY 0.7262 / SPX 214.3"              # bbbbbbb と ccccccc で同じ行だけ。どちらも 12/02 の時点では古い版
+    days = ["2026-12-01", "2026-12-02"]
+    lines = _mod().table_read_lines(days, dict(zip(days, ["| GOLD | 126.22 |\n| BTC | 3213.70 |\n| ETH | 102.40 |", shared])), vs)
+    assert lines[1].startswith("  2026-12-02: ccccccc（12/01 02:02 JST 作成）と 3 資産が一致 = 少なくとも 1 つ前の版")
+    assert lines[-1].endswith("読んだ日 0 / それとも違う版を読んだ日 0 / 比べられない日 1")
+
+
 def test_table_read_lines_never_pick_a_version_made_after_the_morning_run():
     # 11/30 の定時実行（11/29 22:00 UTC）の時点で、ccccccc（11/30 17:02 UTC 作成）はまだ無い。値が一致しても、読んだ版にしない
     c = "| GOLD | 126.22 |\n| BTC | 3213.70 |\n| ETH | 102.40 |"

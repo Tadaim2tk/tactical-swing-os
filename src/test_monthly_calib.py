@@ -229,30 +229,46 @@ def test_runner_writes_report_and_docs_without_overwriting(tmp_path):
     root = _root(tmp_path)
     (root / "docs").mkdir()
     (root / "docs" / "monthly_calibration_2026-10.md").write_text("手書き", encoding="utf-8")
-    rc = run.main(["--root", str(root), "--month", "2026-10", "--no-extend", "--docs"])
+    rc = run.main(["--root", str(root), "--month", "2026-10", "--no-fetch", "--no-extend", "--docs"])
     assert rc == 0
     assert (root / "reports" / "monthly" / "2026-10_calibration_draft.md").exists()
     assert (root / "docs" / "monthly_calibration_2026-10.md").read_text(encoding="utf-8") == "手書き"  # 既存は守る
     assert (root / "docs" / "monthly_calibration_2026-10.draft.md").exists()
-    rc2 = run.main(["--root", str(root), "--month", "2026-09", "--no-extend", "--docs"])
+    rc2 = run.main(["--root", str(root), "--month", "2026-09", "--no-fetch", "--no-extend", "--docs"])
     assert rc2 == 0 and (root / "docs" / "monthly_calibration_2026-09.md").exists()
 
 
-def _capture_extend_calls(monkeypatch):
-    """延長の subprocess を差し替え、呼ばれた回数だけ数える（ネットワークに出ない）。"""
+def _capture_extend_calls(monkeypatch, on_fetch=None, fetch_returncode=0):
+    """外で回す手順（延長と、2026-12-02 からは価格の取り直し）の subprocess を差し替え、呼ばれた順に記録する（ネットワークに出ない）。
+
+    on_fetch(cwd) を渡すと、価格の取り直しが呼ばれたときに実行する（取れた資産のファイルを書き直す役）。
+    """
     calls = []
 
     class _Done:
-        returncode = 0
-        stdout = "extended\n"
-        stderr = ""
+        def __init__(self, returncode, stdout):
+            self.returncode, self.stdout, self.stderr = returncode, stdout, ""
 
     def fake_run(cmd, **kwargs):
-        calls.append([str(c) for c in cmd])
-        return _Done()
+        cmd = [str(c) for c in cmd]
+        calls.append(cmd + [f"cwd={kwargs.get('cwd')}"])
+        if cmd[-1].endswith("fetch_market.py"):
+            if on_fetch:
+                on_fetch(Path(kwargs["cwd"]))
+            return _Done(fetch_returncode, "market fetch completed: 10/10 assets\n" if fetch_returncode == 0
+                         else "market fetch failed: all assets failed\n")
+        return _Done(0, "extended\n")
 
     monkeypatch.setattr(run.subprocess, "run", fake_run)
     return calls
+
+
+def _extends(calls):
+    return [c for c in calls if "--extend" in c]
+
+
+def _fetches(calls):
+    return [c for c in calls if any(x.endswith("fetch_market.py") for x in c)]
 
 
 def test_runner_accepts_explicit_extend_flag(tmp_path, monkeypatch):
@@ -261,7 +277,8 @@ def test_runner_accepts_explicit_extend_flag(tmp_path, monkeypatch):
     calls = _capture_extend_calls(monkeypatch)
     rc = run.main(["--root", str(root), "--month", "2026-10", "--extend", "--docs"])
     assert rc == 0
-    assert len(calls) == 1 and calls[0][-1] == "--extend" and calls[0][-2].endswith("retro_build_market.py")
+    ext = _extends(calls)
+    assert len(ext) == 1 and ext[0][-2] == "--extend" and ext[0][-3].endswith("retro_build_market.py")
     assert (root / "reports" / "monthly" / "2026-10_calibration_draft.md").exists()
 
 
@@ -269,9 +286,9 @@ def test_runner_extends_by_default_and_skips_with_no_extend(tmp_path, monkeypatc
     root = _root(tmp_path)
     calls = _capture_extend_calls(monkeypatch)
     assert run.main(["--root", str(root), "--month", "2026-10"]) == 0
-    assert len(calls) == 1
+    assert len(_extends(calls)) == 1
     assert run.main(["--root", str(root), "--month", "2026-10", "--no-extend"]) == 0
-    assert len(calls) == 1          # --no-extend では呼ばれない
+    assert len(_extends(calls)) == 1          # --no-extend では呼ばれない
 
 
 def test_runner_rejects_extend_with_no_extend(tmp_path, monkeypatch):
@@ -327,3 +344,182 @@ def test_runner_prints_the_extend_summary_line(tmp_path, monkeypatch, capsys):
     _capture_extend_calls(monkeypatch)
     assert run.main(["--root", str(root), "--month", "2026-10"]) == 0
     assert "retro extend rc=0: extended" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- 価格系列（2026-12-02）
+# 2026-12-01 の月次は、草稿が2か所で価格系列なしのまま作られた（GitHub Actions と Codex の月次自動化。どちらも取ってきたばかりの
+# 作業ツリーで、data/raw は git に入っていない）。SL幅÷ATR10・週次 crypto の機械判定・invalidation の分類が空の草稿が PR された。
+
+def _write_raw(root: Path, asset: str, start: str, end: str, daily: bool = False) -> Path:
+    days = pd.date_range(start, end, freq="D") if daily else pd.bdate_range(start, end)
+    path = root / "data" / "raw" / f"{asset}.csv"
+    pd.DataFrame({"date": days.strftime("%Y-%m-%d"), "open": 90.0, "high": 92.0, "low": 89.0, "close": 90.5,
+                  "adj_close": 90.5, "volume": 1}).to_csv(path, index=False)
+    return path
+
+
+def _head(md: str) -> str:
+    """最初の節より前（題と、注意書きが入る場所）。"""
+    return md.split("## 0.")[0]
+
+
+def test_draft_says_at_the_top_which_prices_are_missing(tmp_path):
+    root = _root(tmp_path)                      # data/raw は空
+    md, R = mc.build(root, "2026-10")
+    head = _head(md)
+    assert "注意: この草稿は、価格系列（data/raw）が欠けたまま作られた" in head
+    assert "価格系列が無い資産: WTI" in head     # 注文になった資産だけ（GOLD・BTC は NO_TRADE の行しか無い）
+    assert "§1" in head and "§4" in head and "§5" in head
+    assert "monthly_calibration_run.py --month 2026-10" in head
+    assert R["prices"]["needed"] == ["WTI"] and R["prices"]["missing"] == ["WTI"]
+    assert R["prices"]["stale"] == {} and R["prices"]["refetch_failed"] == []
+
+
+def test_draft_has_no_notice_when_prices_cover_the_month(tmp_path):
+    root = _root(tmp_path, with_raw=True)       # WTI は 2026-10-30（金）まで。最後の注文は 10/26（月）
+    md, R = mc.build(root, "2026-10")
+    assert "注意" not in _head(md)
+    assert R["prices"] == {"needed": ["WTI"], "missing": [], "stale": {}, "ref": "2026-10-26", "refetch_failed": []}
+
+
+def test_btc_prices_are_needed_once_a_weekly_crypto_prediction_is_recorded(tmp_path):
+    """§4 は、注文が無くても BTC の価格を使う。"""
+    root = _root(tmp_path, with_raw=True)
+    (root / "data" / "crypto_predictions_weekly.csv").write_text(
+        "week_start,asset,direction,level,deadline,source,recorded_at\n2026-10-05,BTC,BELOW,85000,2026-10-16,chatgpt_app,x\n", encoding="utf-8")
+    md, R = mc.build(root, "2026-10")
+    assert R["prices"]["needed"] == ["BTC", "WTI"] and R["prices"]["missing"] == ["BTC"]
+    assert "価格系列が無い資産: BTC" in _head(md) and "価格なし" in md
+    _write_raw(root, "BTC", "2026-08-01", "2026-10-31", daily=True)
+    md2, R2 = mc.build(root, "2026-10")
+    assert R2["prices"]["missing"] == [] and "注意" not in _head(md2) and "価格なし" not in md2
+
+
+def test_draft_says_when_prices_end_well_before_the_last_order_of_the_month(tmp_path):
+    """古い価格系列は、節が空にならない（古い足の10本で ATR が出てしまう）。数字を見ても気付けないので、先頭に書く。"""
+    root = _root(tmp_path)
+    _write_raw(root, "WTI", "2026-08-01", "2026-10-21")      # 最後の注文 10/26（月）の 5 日前まで
+    md, R = mc.build(root, "2026-10")
+    assert R["prices"]["stale"] == {"WTI": "2026-10-21"} and R["prices"]["missing"] == []
+    assert "価格系列が古い資産（最後の足の日付）: WTI（2026-10-21）。対象月の最後の注文日は 2026-10-26" in _head(md)
+    # 4 日前まであれば、古いとは数えない（連休で足が空く幅。木曜の足のあと、次の足が月曜になることがある）
+    _write_raw(root, "WTI", "2026-08-01", "2026-10-22")
+    md2, R2 = mc.build(root, "2026-10")
+    assert R2["prices"]["stale"] == {} and "注意" not in _head(md2)
+    # 過去の月を作り直すときは、その月の最後の注文日と比べる（9月の最後の注文は 9/28）
+    _write_raw(root, "WTI", "2026-08-01", "2026-09-30")
+    assert mc.build(root, "2026-09")[1]["prices"]["stale"] == {}
+    assert mc.build(root, "2026-10")[1]["prices"]["stale"] == {"WTI": "2026-09-30"}
+
+
+def test_runner_refreshes_prices_before_building_and_skips_with_no_fetch(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    calls = _capture_extend_calls(monkeypatch, on_fetch=lambda cwd: _write_raw(cwd, "WTI", "2026-08-01", "2026-10-31"))
+    assert run.main(["--root", str(root), "--month", "2026-10", "--docs"]) == 0
+    assert len(_fetches(calls)) == 1 and len(_extends(calls)) == 1
+    fetch = _fetches(calls)[0]
+    assert fetch[-2].endswith(str(Path("src") / "fetch_market.py")) and fetch[-1] == f"cwd={root}"   # 相対パスで書く道具なので、作業ツリーの根で回す
+    assert calls.index(fetch) < calls.index(_extends(calls)[0])
+    # 取り直した価格で数字が出る（注意書きも「計算できず」も無い）
+    md = (root / "docs" / "monthly_calibration_2026-10.md").read_text(encoding="utf-8")
+    assert "注意" not in _head(md) and "価格系列(data/raw)が無い" not in md and "sl_atr_med" in md
+    assert run.main(["--root", str(root), "--month", "2026-10", "--no-fetch"]) == 0
+    assert len(_fetches(calls)) == 1            # --no-fetch では呼ばれない
+    assert run.main(["--root", str(root), "--month", "2026-10", "--fetch", "--no-extend"]) == 0
+    assert len(_fetches(calls)) == 2 and len(_extends(calls)) == 2
+
+
+def test_runner_rejects_fetch_with_no_fetch(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    _capture_extend_calls(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        run.main(["--root", str(root), "--month", "2026-10", "--fetch", "--no-fetch"])
+    assert e.value.code == 2
+
+
+def test_runner_still_writes_the_draft_and_warns_when_the_price_fetch_fails(tmp_path, monkeypatch, capsys):
+    """価格を取れなくても草稿は出す（10月は草稿そのものが出なかった）。ただし、欠けたことを先頭と標準出力で言う。"""
+    root = _root(tmp_path)
+    _capture_extend_calls(monkeypatch, fetch_returncode=1)
+    assert run.main(["--root", str(root), "--month", "2026-10", "--docs"]) == 0
+    captured = capsys.readouterr()
+    assert "price fetch rc=1: market fetch failed: all assets failed" in captured.out
+    assert "::warning::価格系列（data/raw）が欠けたまま草稿を作った（無い: WTI）" in captured.out
+    assert "price fetch failed" in captured.err
+    md = (root / "docs" / "monthly_calibration_2026-10.md").read_text(encoding="utf-8")
+    assert "価格系列が無い資産: WTI" in _head(md)
+
+
+def test_runner_names_the_prices_it_could_not_refresh(tmp_path, monkeypatch, capsys):
+    """手元に前の写しが残っていると、取り直しに失敗しても節は空にならない。どの資産が前の写しのままかを言う。"""
+    import os
+
+    root = _root(tmp_path, with_raw=True)
+    old = root / "data" / "raw" / "WTI.csv"
+    os.utime(old, (1_700_000_000, 1_700_000_000))        # 前に取った写し（時刻を過去にして、書き直しと区別できるようにする）
+    _capture_extend_calls(monkeypatch)                    # 取り直しは「成功」と言うが、WTI を書き直さない
+    assert run.main(["--root", str(root), "--month", "2026-10", "--docs"]) == 0
+    out = capsys.readouterr().out
+    assert "::warning::価格系列（data/raw）が欠けたまま草稿を作った（取り直せなかった: WTI）" in out
+    md = (root / "docs" / "monthly_calibration_2026-10.md").read_text(encoding="utf-8")
+    assert "今回の実行で取り直せなかった資産（前に取った写しを使った）: WTI" in _head(md)
+    assert "sl_atr_med" in md                             # 前の写しで数字は出る
+
+    # 書き直されれば、何も言わない
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    _capture_extend_calls(monkeypatch, on_fetch=lambda cwd: _write_raw(cwd, "WTI", "2026-08-01", "2026-10-31"))
+    assert run.main(["--root", str(root), "--month", "2026-09", "--docs"]) == 0
+    assert "::warning::" not in capsys.readouterr().out
+    assert "注意" not in _head((root / "docs" / "monthly_calibration_2026-09.md").read_text(encoding="utf-8"))
+
+
+def test_refetch_failures_outside_the_needed_assets_are_not_reported(tmp_path):
+    """前の版の資産のファイルが残っていても（取り直しの対象から外れた資産）、草稿には関係が無い。"""
+    root = _root(tmp_path, with_raw=True)
+    md, R = mc.build(root, "2026-10", refetch_failed=["NIKKEI", "GOLD"])
+    assert R["prices"]["refetch_failed"] == [] and "注意" not in _head(md)
+    # 無い資産は「無い」とだけ数える（「取り直せなかった」と二重に言わない）
+    (root / "data" / "raw" / "WTI.csv").unlink()
+    assert mc.build(root, "2026-10", refetch_failed=["WTI"])[1]["prices"] == {
+        "needed": ["WTI"], "missing": ["WTI"], "stale": {}, "ref": "2026-10-26", "refetch_failed": []}
+
+
+def test_orders_of_an_asset_that_is_no_longer_fetched_are_not_a_gap(tmp_path):
+    """台帳には、いまは価格を取っていない資産の注文が残っている（2026-06 の QQQ）。実物で回したら「無い: QQQ」と出た。"""
+    root = _root(tmp_path, with_raw=True)
+    led = pd.read_csv(root / "data" / "signal_log.csv", dtype=str, keep_default_na=False)
+    row = led[led["rank"] == "B"].iloc[0].copy()
+    row["asset"], row["signal_id"] = "QQQ", row["signal_id"].replace("WTI", "QQQ")
+    pd.concat([led, row.to_frame().T]).to_csv(root / "data" / "signal_log.csv", index=False)
+    md, R = mc.build(root, "2026-10")
+    assert R["prices"]["needed"] == ["WTI"] and R["prices"]["missing"] == [] and "注意" not in _head(md)
+
+
+def test_the_assets_counted_here_are_the_assets_the_fetcher_fetches():
+    """数える資産の表（monthly_calib.ASSETS）と、価格を取る道具の表が別々にあるので、ずれたら落とす。"""
+    import fetch_market
+
+    assert sorted(mc.ASSETS) == sorted(fetch_market.ASSETS.values())
+
+
+@pytest.mark.parametrize("content", ["", "これは価格の表ではない\n\x00\x01,,,\n", "date,open,high,low,close\n"])
+def test_an_unreadable_price_file_is_counted_as_missing_and_the_draft_is_still_written(tmp_path, content):
+    """取り直しに失敗して 0 バイトのファイルが残った、など。欠けを数える所は節の外なので、ここで例外を出すと草稿が1行も出ない（#264 Codex P2）。"""
+    root = _root(tmp_path)
+    (root / "data" / "raw" / "WTI.csv").write_text(content, encoding="utf-8")
+    md, R = mc.build(root, "2026-10")
+    assert R["prices"]["missing"] == ["WTI"] and "価格系列が無い資産: WTI" in _head(md)
+    assert "## 決定待ち" in md
+    for h in ["## 0.", "## 1.", "## 2.", "## 3.", "## 4.", "## 5.", "## 6.", "## 7.", "## 8."]:
+        assert h in md, h
+    assert run.main(["--root", str(root), "--month", "2026-10", "--no-fetch", "--no-extend", "--docs"]) == 0
+    assert (root / "docs" / "monthly_calibration_2026-10.md").exists()
+
+
+def test_price_fetch_note_keeps_the_summary_line():
+    assert run.step_notes("price fetch", 0, "ok: BTC (BTC-USD) rows=240\nmarket fetch completed: 10/10 assets\n", "") == [
+        "price fetch rc=0: market fetch completed: 10/10 assets"]
+    assert run.price_warning({"missing": [], "stale": {}, "refetch_failed": []}) == ""
+    assert run.price_warning({}) == ""
+    w = run.price_warning({"missing": ["BTC"], "stale": {"GOLD": "2026-11-20"}, "refetch_failed": ["WTI"]})
+    assert "無い: BTC／古い: GOLD（2026-11-20 まで）／取り直せなかった: WTI" in w
