@@ -26,7 +26,9 @@ https://raw.githubusercontent.com/Tadaim2tk/tactical-swing-os/main/data/atr10_re
 * close = as_of の足の終値。atr10_pct = atr10 ÷ close × 100。
 * contract・contract_month = 先物の4資産（GOLD・WTI・SPX・NASDAQ）だけ。採点に使う系列が**いま指している限月**の符号（GCG27）と
   その月（2027-02）。同じ晩に tools/futures_contracts.py が系列の名前から決めたもの（その写し results/futures_contracts_observed.json を読む）。
-  ほかの資産は空欄。今夜確かめられなかった先物は、前回の表の値を残す（前回も無ければ空欄）。
+  ほかの資産は空欄。**今夜確かめられなかった先物は、前回の行を丸ごと残す**（限月・close・atr10・as_of・updated_at_utc とも前回のまま）。
+  計算し直した系列の終値に、前回の限月の名前だけを付けることはしない（限月が替わる前後では、その終値が前回の限月の値とは限らない。
+  名前と値段が別の限月になると、読む側の帯・SL・TP が段差のぶんずれる）。前回の行に限月が無ければ、限月の列は空欄で、close は系列の値。
 * 先物の close は、**contract の限月の終値**。ふだんは系列の足の終値と同じ。限月が替わった直後の晩だけ、系列の確定した最後の足
   （as_of）がまだ前の限月の値なので、限月別の足の同じ日の終値に置き換える（2026-11-30 の晩の金なら、系列の 11/27 の足は
   12月限の 3639.6、表に出すのは2月限の 3668.5）。限月別の足にその日が無いときは系列の値のままにして、警告を出す。
@@ -117,9 +119,14 @@ def with_contract(row: dict, obs, old, notes=None) -> dict:
     """先物の行に、限月の列と、その限月の終値を入れる。obs は今夜の観測（無ければ None）、old は前回の表の行（無ければ None）。"""
     notes = notes if notes is not None else []
     if obs is None:
-        if old is not None:
-            row["contract"], row["contract_month"] = str(old.get("contract") or ""), str(old.get("contract_month") or "")
-        notes.append(f"{row['asset']}: 今夜は限月を確かめられなかった。限月の列は前回のまま（{row['contract'] or '空欄'}）")
+        kept = str((old or {}).get("contract") or "")
+        if kept:
+            # 前回の限月の名前を、今夜計算し直した系列の終値に付けない（その終値がどの限月の値かを確かめていない）。
+            # 呼ぶ側が、前回の行を丸ごと残す。
+            notes.append(f"{row['asset']}: 今夜は限月を確かめられなかった。前回の行を丸ごと残す"
+                         f"（{kept}・as_of={old.get('as_of')}。atr10 と close も前回のまま）")
+            return None
+        notes.append(f"{row['asset']}: 今夜は限月を確かめられなかった。限月の列は空欄（close は系列の値。どの限月の値かは書いていない）")
         return row
     row["contract"], row["contract_month"] = str(obs.get("code") or ""), str(obs.get("contract_month") or "")
     own = (obs.get("own_close") or {}).get(row["as_of"])
@@ -163,9 +170,10 @@ def _same(new: dict, old: dict) -> bool:
 
 
 def build(frames: dict, previous: dict, today: pd.Timestamp, now_utc: str, observed: dict | None = None, notes=None):
-    """表の行と、資産ごとの扱い（computed / unchanged / kept_previous / missing）を返す。
+    """表の行と、資産ごとの扱い（computed / unchanged / kept_previous / kept_unverified / missing）を返す。
 
-    observed は今夜の限月の観測（read_observed の結果。None なら限月の列は前回のまま）。notes に、限月まわりの知らせを足す。
+    observed は今夜の限月の観測（read_observed の結果）。先物で今夜の観測が無く、前回の行に限月があるときは、前回の行を丸ごと残す
+    （kept_unverified）。notes に、限月まわりの知らせを足す。
     """
     rows, state = [], {}
     observed = observed or {}
@@ -174,6 +182,10 @@ def build(frames: dict, previous: dict, today: pd.Timestamp, now_utc: str, obser
         old = previous.get(asset)
         if new is not None and asset in FUTURES:
             new = with_contract(new, observed.get(asset), old, notes)
+            if new is None:
+                rows.append(dict(old))
+                state[asset] = "kept_unverified"
+                continue
         if new is None:
             if old is not None:
                 rows.append(dict(old))
@@ -197,7 +209,7 @@ def main(argv=None) -> int:
     ap.add_argument("--raw-dir", default=str(RAW_DIR), help="日足の置き場")
     ap.add_argument("--out", default=str(OUT_CSV), help="表の書き先")
     ap.add_argument("--observed", default=str(OBSERVED_JSON),
-                    help="今夜の限月の観測の写し（tools/futures_contracts.py が書く。無ければ限月の列は前回のまま）")
+                    help="今夜の限月の観測の写し（tools/futures_contracts.py が書く。無ければ、限月のある先物の行は前回のまま残す）")
     args = ap.parse_args(argv)
     raw_dir, out = Path(args.raw_dir), Path(args.out)
 

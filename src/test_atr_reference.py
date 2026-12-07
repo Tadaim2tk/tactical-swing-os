@@ -199,17 +199,30 @@ def test_futures_rows_carry_the_contract_and_the_close_of_that_contract():
     assert state["GOLD"] == "computed"
 
 
-def test_without_an_observation_tonight_the_previous_contract_is_kept_and_said_so():
+def test_without_an_observation_tonight_the_previous_row_is_kept_whole_and_said_so():
     first, _ = ar.build(_frames(), {}, TODAY, "2026-11-20T07:00:00Z", {"GOLD": _obs(**{"2026-11-20": 100.0})})
     previous = {r["asset"]: dict(r) for _, r in first.iterrows()}
     notes = []
     table, state = ar.build(_frames(), previous, TODAY, NOW, {}, notes)
     gold = _row(table, "GOLD")
     assert (gold["contract"], gold["contract_month"]) == ("GCG27", "2027-02")
-    assert state["GOLD"] == "unchanged" and gold["updated_at_utc"] == "2026-11-20T07:00:00Z"
-    assert any(n.startswith("GOLD: 今夜は限月を確かめられなかった") and "GCG27" in n for n in notes)
+    assert state["GOLD"] == "kept_unverified" and gold["updated_at_utc"] == "2026-11-20T07:00:00Z"
+    assert any(n.startswith("GOLD: 今夜は限月を確かめられなかった") and "GCG27" in n and "丸ごと" in n for n in notes)
     assert any(n.startswith("WTI: 今夜は限月を確かめられなかった") and "空欄" in n for n in notes)   # 前回も無ければ空欄
-    assert _row(table, "WTI")["contract"] == ""
+    assert _row(table, "WTI")["contract"] == "" and state["WTI"] == "unchanged"
+
+
+def test_a_retained_contract_is_never_put_on_a_recomputed_series_close():
+    """限月が替わった晩の次に観測が落ちた形（2026-11-30 の金）: 前回の行は 2月限・その限月の終値 128.9。今夜の系列の終値は
+    100.0（前の限月の値のまま）。前回の限月の名前を今夜の系列の値に付けると、名前と値段が別の限月になる。"""
+    first, _ = ar.build(_frames(), {}, TODAY, "2026-11-20T07:00:00Z", {"GOLD": _obs(**{"2026-11-20": 128.9})})
+    previous = {r["asset"]: dict(r) for _, r in first.iterrows()}
+    assert previous["GOLD"]["close"] == "128.9"
+    table, state = ar.build(_frames(), previous, TODAY, NOW, {})
+    gold = _row(table, "GOLD")
+    assert state["GOLD"] == "kept_unverified"
+    assert dict(gold) == previous["GOLD"]                         # 限月・close・atr10・as_of・時刻とも前回のまま
+    assert not (gold["contract"] == "GCG27" and gold["close"] == "100.0")
 
 
 def test_no_contract_bar_on_the_as_of_day_keeps_the_series_close_and_warns():
@@ -265,7 +278,7 @@ def test_cli_reads_tonights_observation_and_prints_the_warnings(tmp_path, capsys
     assert lines[1].startswith("GOLD,2026-11-20,128.9,2.0,1.55,") and lines[1].endswith(",GCG27,2027-02")
     assert "GOLD: computed as_of=2026-11-20 atr10=2.0 (1.55%) close=128.9 contract=GCG27" in text
     assert "::warning::WTI: 限月別の足（CLF27）に 2026-11-20 の終値が無い" in text
-    assert "::warning::SPX: 今夜は限月を確かめられなかった" in text
+    assert "::warning::SPX: 今夜は限月を確かめられなかった。限月の列は空欄" in text
 
 
 def test_a_previous_file_with_other_columns_is_ignored_not_trusted(tmp_path):
