@@ -225,12 +225,21 @@ def test_a_retained_contract_is_never_put_on_a_recomputed_series_close():
     assert not (gold["contract"] == "GCG27" and gold["close"] == "100.0")
 
 
-def test_no_contract_bar_on_the_as_of_day_keeps_the_series_close_and_warns():
+def test_no_contract_bar_on_the_as_of_day_never_pairs_the_contract_with_the_series_close():
+    # 前回の行が無い: 限月の列は空欄（名前と、どの限月か分からない値段を組にしない）
     notes = []
     table, _ = ar.build(_frames(), {}, TODAY, NOW, {"GOLD": _obs(**{"2026-11-19": 128.9})}, notes)
     gold = _row(table, "GOLD")
-    assert (gold["contract"], gold["close"]) == ("GCG27", "100.0")
-    assert any("GOLD: 限月別の足（GCG27）に 2026-11-20 の終値が無い" in n for n in notes)
+    assert (gold["contract"], gold["contract_month"], gold["close"]) == ("", "", "100.0")
+    assert any("GOLD: 限月別の足（GCG27）に 2026-11-20 の終値が無い" in n and "空欄" in n for n in notes)
+    # 前回の行に限月がある: 前回の行を丸ごと残す（限月が替わった晩に、新しい限月の足だけ取れなかった形）
+    first, _ = ar.build(_frames(), {}, TODAY, "2026-11-20T07:00:00Z", {"GOLD": _obs("GCZ26", "2026-12", **{"2026-11-20": 100.0})})
+    previous = {r["asset"]: dict(r) for _, r in first.iterrows()}
+    notes = []
+    table, state = ar.build(_frames(), previous, TODAY, NOW, {"GOLD": _obs("GCG27", "2027-02")}, notes)
+    assert state["GOLD"] == "kept_unverified" and dict(_row(table, "GOLD")) == previous["GOLD"]
+    assert _row(table, "GOLD")["contract"] == "GCZ26"            # GCG27 と 100.0（12月限の値）の組は出ない
+    assert any("GOLD: 限月別の足（GCG27）に 2026-11-20 の終値が無い" in n and "丸ごと" in n for n in notes)
 
 
 def test_a_new_contract_alone_makes_the_row_recomputed():
@@ -278,6 +287,7 @@ def test_cli_reads_tonights_observation_and_prints_the_warnings(tmp_path, capsys
     assert lines[1].startswith("GOLD,2026-11-20,128.9,2.0,1.55,") and lines[1].endswith(",GCG27,2027-02")
     assert "GOLD: computed as_of=2026-11-20 atr10=2.0 (1.55%) close=128.9 contract=GCG27" in text
     assert "::warning::WTI: 限月別の足（CLF27）に 2026-11-20 の終値が無い" in text
+    assert lines[4].startswith("WTI,2026-11-20,") and lines[4].endswith(",,")      # 限月の列は空欄
     assert "::warning::SPX: 今夜は限月を確かめられなかった。限月の列は空欄" in text
 
 

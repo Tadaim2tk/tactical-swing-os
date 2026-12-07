@@ -31,7 +31,8 @@ https://raw.githubusercontent.com/Tadaim2tk/tactical-swing-os/main/data/atr10_re
   名前と値段が別の限月になると、読む側の帯・SL・TP が段差のぶんずれる）。前回の行に限月が無ければ、限月の列は空欄で、close は系列の値。
 * 先物の close は、**contract の限月の終値**。ふだんは系列の足の終値と同じ。限月が替わった直後の晩だけ、系列の確定した最後の足
   （as_of）がまだ前の限月の値なので、限月別の足の同じ日の終値に置き換える（2026-11-30 の晩の金なら、系列の 11/27 の足は
-  12月限の 3639.6、表に出すのは2月限の 3668.5）。限月別の足にその日が無いときは系列の値のままにして、警告を出す。
+  12月限の 3639.6、表に出すのは2月限の 3668.5）。限月別の足にその日が無いときは、今夜確かめられなかったときと同じ扱い
+  （前回の行を丸ごと残す。前回の行に限月が無ければ限月の列は空欄）にして、警告を出す。
   atr10 は系列の足のまま（値幅は限月が違ってもほぼ同じ。替わった足の真の値幅には段差が1回ぶん入る）。
 * updated_at_utc = **その行を最後に計算し直した時刻**。中身（as_of・close・atr10・contract）が前回と同じ行は、前回の時刻のまま残す。
 * この表は夜間に作るので、朝の判断の時点では古い。判断時に閉まっていた足と比べて、週5日の資産は1〜2本前、
@@ -115,31 +116,35 @@ def read_observed(path: Path, today: pd.Timestamp) -> dict:
     return {str(a).strip().upper(): v for a, v in assets.items() if isinstance(v, dict)}
 
 
-def with_contract(row: dict, obs, old, notes=None) -> dict:
-    """先物の行に、限月の列と、その限月の終値を入れる。obs は今夜の観測（無ければ None）、old は前回の表の行（無ければ None）。"""
+def with_contract(row: dict, obs, old, notes=None):
+    """先物の行に、限月の列と、その限月の終値を入れる。obs は今夜の観測（無ければ None）、old は前回の表の行（無ければ None）。
+
+    限月の名前と close が同じ限月のものだと確かめられたときだけ、両方を入れた行を返す。確かめられないとき
+    （今夜の観測が無い／限月別の足に as_of の日の終値が無い）は、名前と値段を組にして出さない:
+    前回の行に限月があれば None を返し（呼ぶ側が前回の行を丸ごと残す）、無ければ限月の列を空欄にした行を返す。
+    """
     notes = notes if notes is not None else []
+    asset = row["asset"]
     if obs is None:
-        kept = str((old or {}).get("contract") or "")
-        if kept:
-            # 前回の限月の名前を、今夜計算し直した系列の終値に付けない（その終値がどの限月の値かを確かめていない）。
-            # 呼ぶ側が、前回の行を丸ごと残す。
-            notes.append(f"{row['asset']}: 今夜は限月を確かめられなかった。前回の行を丸ごと残す"
-                         f"（{kept}・as_of={old.get('as_of')}。atr10 と close も前回のまま）")
-            return None
-        notes.append(f"{row['asset']}: 今夜は限月を確かめられなかった。限月の列は空欄（close は系列の値。どの限月の値かは書いていない）")
-        return row
-    row["contract"], row["contract_month"] = str(obs.get("code") or ""), str(obs.get("contract_month") or "")
-    own = (obs.get("own_close") or {}).get(row["as_of"])
-    try:
-        own = float(own)
-    except (TypeError, ValueError):
-        own = float("nan")
-    if own == own and own > 0:
-        row["close"] = _sig(own, 6)
-        row["atr10_pct"] = round(row["atr10"] / row["close"] * 100, 2)
+        why = "今夜は限月を確かめられなかった"
     else:
-        notes.append(f"{row['asset']}: 限月別の足（{row['contract']}）に {row['as_of']} の終値が無い。close は系列の値のまま"
-                     "（限月が替わった直後なら、限月の列と違う限月の値）")
+        own = (obs.get("own_close") or {}).get(row["as_of"])
+        try:
+            own = float(own)
+        except (TypeError, ValueError):
+            own = float("nan")
+        if own == own and own > 0:
+            row["contract"], row["contract_month"] = str(obs.get("code") or ""), str(obs.get("contract_month") or "")
+            row["close"] = _sig(own, 6)
+            row["atr10_pct"] = round(row["atr10"] / row["close"] * 100, 2)
+            return row
+        why = f"限月別の足（{obs.get('code') or '?'}）に {row['as_of']} の終値が無い"
+    kept = str((old or {}).get("contract") or "")
+    if kept:
+        # 限月の名前を、どの限月の値か確かめていない系列の終値に付けない。前回の行（名前と値段がそろっている）を丸ごと残す。
+        notes.append(f"{asset}: {why}。前回の行を丸ごと残す（{kept}・as_of={old.get('as_of')}。atr10 と close も前回のまま）")
+        return None
+    notes.append(f"{asset}: {why}。限月の列は空欄（close は系列の値。どの限月の値かは書いていない）")
     return row
 
 
