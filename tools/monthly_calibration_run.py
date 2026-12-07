@@ -49,6 +49,18 @@ def step_notes(label: str, returncode: int, stdout: str, stderr: str) -> list:
     return notes
 
 
+def relay_stderr(stderr: str) -> None:
+    """外で回した手順の標準エラーを、この道具の標準エラーにもそのまま流す（ログに全部の行が残るように）。
+
+    記録の1〜2行（step_notes）は変えない。草稿にも入らない（草稿に入るのは数字だけ）。
+    2026-12-07: 定期実行のログから「pandas 4 で例外になる呼び方」の警告を数える見張り（tools/pandas4_log_census.py）を足したとき、
+    ここで回す2つ（価格の取り直し・遡及コーパスの延長）の警告は、記録の行に「先頭の1行の末尾 160 字」しか出ず、数えられなかった。
+    延長は月に1回、この道具からしか動かない。失敗した回は、例外の行だけでなく、そこまでの全部がログに残るようにもなる。
+    """
+    if stderr and stderr.strip():
+        sys.stderr.write(stderr if stderr.endswith("\n") else stderr + "\n")
+
+
 def extend_notes(returncode: int, stdout: str, stderr: str) -> list:
     """延長の結果。成功なら何行延びたかの行、失敗なら例外の行。"""
     return step_notes("retro extend", returncode, stdout, stderr)
@@ -64,6 +76,7 @@ def fetch_prices(root: Path) -> tuple:
     raw = root / "data" / "raw"
     before = {p.stem: p.stat().st_mtime_ns for p in raw.glob("*.csv")} if raw.is_dir() else {}
     r = subprocess.run([sys.executable, str(root / "src" / "fetch_market.py")], cwd=root, capture_output=True, text=True)
+    relay_stderr(r.stderr)
     notes = step_notes("price fetch", r.returncode, r.stdout, r.stderr)
     if r.returncode != 0:
         print("warning - price fetch failed; continuing with the prices already on disk (if any)", file=sys.stderr)
@@ -115,6 +128,7 @@ def main(argv=None) -> int:
     if args.extend:
         r = subprocess.run([sys.executable, str(args.root / "tools" / "retro_build_market.py"), "--extend"],
                            cwd=args.root, capture_output=True, text=True)
+        relay_stderr(r.stderr)
         notes.extend(extend_notes(r.returncode, r.stdout, r.stderr))
         if r.returncode != 0:
             print("warning - retro extend failed; continuing with the existing corpus", file=sys.stderr)

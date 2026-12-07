@@ -339,6 +339,49 @@ def test_extend_note_shows_the_exception_when_it_failed():
     assert run.extend_notes(2, "usage: x\n", "") == ["retro extend rc=2: usage: x"]
 
 
+def test_runner_relays_the_whole_stderr_of_the_steps_it_runs(tmp_path, monkeypatch, capsys):
+    """外で回した手順の警告は、全部の行をこの道具の標準エラーに流す（記録の行には、先頭の1行の末尾しか出ない）。
+
+    2026-12-07: 定期実行のログから警告を数える見張りが、ここで回す2つ（価格の取り直し・延長）の警告を数えられなかった。
+    流した行は、数える道具がそのまま数えられる形のまま。記録の行（標準出力）は、数えられない。
+    """
+    import pandas4_log_census as census
+
+    work = "/home/runner/work/tactical-swing-os/tactical-swing-os"
+    fetch_err = (f"{work}/src/fetch_market.py:55: Pandas4Warning: short message\n"
+                 "  df = df.fillna(\"\")\n")
+    extend_err = (f"{work}/tools/retro_build_market.py:212: Pandas4Warning: The 'float_precision' argument is deprecated "
+                  "and will be removed in a future version. The C parser already handles this correctly by default.\n"
+                  "  old = pd.read_csv(cached)")                      # 末尾に改行が無くても、行として流す
+
+    class _Done:
+        def __init__(self, stdout, stderr):
+            self.returncode, self.stdout, self.stderr = 0, stdout, stderr
+
+    def fake_run(cmd, **kwargs):
+        if str(cmd[-1]).endswith("fetch_market.py"):
+            return _Done("market fetch completed: 10/10 assets\n", fetch_err)
+        return _Done("extended: prices 14230→14428 rows, daily 1916 rows\n", extend_err)
+
+    root = _root(tmp_path)
+    monkeypatch.setattr(run.subprocess, "run", fake_run)
+    assert run.main(["--root", str(root), "--month", "2026-10"]) == 0
+    captured = capsys.readouterr()
+    assert fetch_err in captured.err and extend_err + "\n" in captured.err
+    assert "price fetch rc=0: market fetch completed: 10/10 assets" in captured.out          # 記録の行は前のまま
+    assert "price fetch の警告 2 行（先頭: " in captured.out and "retro extend の警告 2 行（先頭: " in captured.out
+    counted = [(w["file"], w["line"]) for w in census.parse_log(captured.err)["warnings"]]
+    assert counted == [("src/fetch_market.py", 55), ("tools/retro_build_market.py", 212)]
+    assert census.parse_log(captured.out)["warnings"] == []
+
+
+def test_runner_relays_nothing_when_the_steps_were_quiet(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path, with_raw=True)
+    _capture_extend_calls(monkeypatch)
+    assert run.main(["--root", str(root), "--month", "2026-10"]) == 0
+    assert capsys.readouterr().err == ""
+
+
 def test_runner_prints_the_extend_summary_line(tmp_path, monkeypatch, capsys):
     root = _root(tmp_path)
     _capture_extend_calls(monkeypatch)
