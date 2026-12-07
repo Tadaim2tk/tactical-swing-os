@@ -4,9 +4,13 @@
 手元の既定の pandas（2.0.3）でも、少し古い 3.0.3 でも警告は出ないので、手元の試験では気付けない。
 requirements.txt は pandas の上限を 4 の手前に置いたが、上限を外す日にこれらが残っていると、その日に毎晩の採点が落ちる。
 経緯は docs/operations_runbook.md §1k。
+
+2026-12-08 に、gspread の `worksheet.update()` を足した（下の「範囲を先に書く update」）。こちらは pandas ではなく gspread 6 の予告で、
+引数の並びを見るので、文字ではなく構文の木で探す。
 """
 from __future__ import annotations
 
+import ast
 import re
 import tokenize
 import warnings
@@ -118,3 +122,53 @@ def test_every_source_compiles_without_a_warning():
             except (SyntaxError, Warning) as exc:        # 警告を誤りに変えているので、Warning もここに来る
                 bad.append(f"{path.relative_to(ROOT)}: {exc}")
     assert not bad, "\n".join(bad)
+
+
+# ---- 範囲を先に書く update（gspread） ----
+# gspread 6 で `worksheet.update()` の位置引数の順が「値・範囲」に変わった。範囲を先に書く古い順（`ws.update("A1", 値)`）は、
+# 6.x では予告（DeprecationWarning）を出して入れ替えられる。入れ替えをやめた版が出ると、範囲の場所に値の表が入った要求になる。
+# 2026-12-08 に2か所（見出しを広げる書き込み・EVALUATIONS の作り直し）を名前付きの引数に直した。
+# 探す形: `.update(` の最初の位置引数が文字列（f 文字列を含む）で、その後ろにも位置引数がある呼び出し。
+# 辞書の `.update()` は位置引数が1つまでなので当たらない。範囲を変数で渡す形（`ws.update(rng, 値)`）は、この探し方では見つからない。
+
+def _is_text(node) -> bool:
+    return isinstance(node, ast.JoinedStr) or (isinstance(node, ast.Constant) and isinstance(node.value, str))
+
+
+def _range_first_updates(path: Path):
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return sorted(node.lineno for node in ast.walk(tree)
+                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "update"
+                  and len(node.args) >= 2 and _is_text(node.args[0]))
+
+
+def test_no_update_call_writes_the_range_first():
+    hits = [f"{path.relative_to(ROOT)}:{lineno}" for path in SOURCES for lineno in _range_first_updates(path)]
+    assert not hits, ("範囲を先に書く worksheet.update(): 名前で渡す（values=…, range_name=…）\n" + "\n".join(hits))
+
+
+@pytest.mark.parametrize("sample", [
+    'ws.update("A1", [header] + rows, value_input_option="RAW")',
+    'worksheet.update(f"A1:{end_col}1", [updated_header], value_input_option="RAW")',
+    "self.sheet.update('A1:B2', values)",
+    'book.worksheet("EVALUATIONS").update("A1", rows)',
+])
+def test_the_range_first_form_is_found(tmp_path, sample):
+    source = tmp_path / "sample.py"
+    source.write_text("def f(ws, worksheet, book, header, rows, values, updated_header, end_col):\n    " + sample + "\n", encoding="utf-8")
+    assert _range_first_updates(source) == [2]
+
+
+@pytest.mark.parametrize("sample", [
+    'ws.update(values=[header] + rows, range_name="A1", value_input_option="RAW")',
+    'ws.update([header] + rows, "A1")',                              # gspread 6 の順（値が先）
+    'result.update({"status": "failed", "error": "x"})',            # 辞書
+    'counts.update("abc")',                                          # 位置引数が1つだけ
+    'digest.update(b"A1", extra)',                                   # 文字列ではない
+    'ws.update(*range_first, value_input_option="RAW")',             # 試験が、古い順をわざと作るときの書き方
+    'ws.update_title("A1", 2)',                                      # 別の名前
+])
+def test_other_update_calls_are_left_alone(tmp_path, sample):
+    source = tmp_path / "sample.py"
+    source.write_text("def f(ws, result, counts, digest, header, rows, extra, range_first):\n    " + sample + "\n", encoding="utf-8")
+    assert _range_first_updates(source) == []

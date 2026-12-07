@@ -676,9 +676,35 @@ pandas の型の名前（`pandas.errors.Pandas4Warning`）は `PYTHONWARNINGS` �
 警告の行は 0（直す前の 11/29 の実行は 1,580 行。うち 16 行が `build_ai_feedback.py` で、残りは #252 が直した名前の呼び方）。これもログの数なので、見えているのは実行したスクリプト自身の行だけ。
 daily cycle の2か所（日次レポート・Sheets への同期）は validation suite では動かないので、直したあとの最初の daily cycle のログで数える。
 
+**2026-12-08: gspread の `worksheet.update()` の引数の順（pandas ではない予告を、同じ道具が見つけた）**
+
+ログを数える道具の「ほかの予告」の表に、`src/repair_evaluations_tab.py:96` の DeprecationWarning が出ていた（2026-07 の sheets maintenance の実行。
+手元に残っていたログの写しから）。gspread 6 で `worksheet.update()` の位置引数の順が「値・範囲」に変わり、範囲を先に書く古い順
+（`ws.update("A1", 値)`）は、予告を出して入れ替えられている。同じ順で呼んでいたのは2か所で、どちらも名前付きの引数（`values=`・`range_name=`）に直した。
+
+| 場所 | いつ動くか | 入れ替えをやめた版が出て、Google がその要求を拒んだら |
+|---|---|---|
+| `src/sync_to_sheets.py` の `expand_header`（Sheets の見出しに、CSV で増えた列を足す） | CSV に新しい列が増えた日の daily cycle だけ | そのシートの同期が失敗になり、daily cycle が赤になる（ほかのシートは続く） |
+| `src/repair_evaluations_tab.py`（EVALUATIONS の列爆発の修復。sheets maintenance を手で起動して `apply`） | 手で起動したときだけ | 古いタブを消して新しいタブを作った**あと**の書き込みなので、EVALUATIONS が空のタブで残る（退避の `EVALUATIONS_BACKUP_…` は残る） |
+
+- **出力は変えていない。** gspread 6.1.0〜6.2.1 の7つの版（`requirements.txt` の下限から、この日の最新まで）で、本物の gspread の後ろに偽の Sheets をつなぎ、
+  毎晩の同期（見出しを広げる・見出しを作る・行を足す・刈り込む）と修復を、直す前のコードと直した後のコードで回した。Google へ送る要求の列・
+  最後のブックの中身・表示・終了コードは、7つの版の全部の場面で同じ。予告が出るのは直す前だけ（`sync_to_sheets.py:186` と `repair_evaluations_tab.py:96`）。
+  入れ替えの行を外した gspread の写しでは、直した後のコードは同じ要求を出し、直す前のコードは範囲の場所に値の表が入った要求を出した
+  （Google がその要求にどう答えるかは試していない）。
+- **見出しを広げる書き込みは、めったに動かない。** ログが残っている 2026-08-22〜12-07 の daily cycle 103 回で、`added N new columns` の行は 0。
+  だから予告もログに出ていなかった。試験で固定した: `src/test_sync_header_expand.py`（送る範囲・値・入力の扱い）、`src/test_repair_evaluations_tab.py`
+  （修復が何をどの順に呼ぶか）、`src/test_sheets_update_real_gspread.py`（本物の gspread を通して、予告が出ないことと送る要求）、
+  `src/test_no_deprecated_calls.py`（範囲を先に書く `.update(` をコードに戻さない）。
+- **全体の試験の中では、本物の gspread は読み込まれない。** `src/test_sync_header_expand.py` が、試験を集める段階で偽の `gspread`（`rowcol_to_a1` だけの
+  入れ物）を `sys.modules` に置く。gspread が入っている環境（CI）でも、同じプロセスの `import gspread` は偽物を返す。本物を通す試験は、新しく起動した
+  Python で動かしている。gspread が入っていない環境と、記録用の接続を組めない版では、落とさずに飛ばす（飛ばした理由は `pytest -rs` で読める）。
+- gspread 6.2.1 が予告を出す場所は、この `update()` の順と、使っていない `lastUpdateTime` の2つだけ（ライブラリのコードを読んだ）。
+
 **まだ残っている弱さ**
 
-- 上限を置いたのは pandas だけ。yfinance・numpy は下限だけ（yfinance は取得元の仕様変更に追随する必要があり、上限を置くと逆に取れなくなる）。
+- 上限を置いたのは pandas だけ。yfinance・numpy・gspread は下限だけ（yfinance は取得元の仕様変更に追随する必要があり、上限を置くと逆に取れなくなる。
+  gspread は 2026-12-08 の時点で 6.2.1 が最新で、次の大きな版はまだ出ていない）。
 - PR と push の試験は、警告では赤にしない（pandas の小さな版が上がっただけで、取込のデータだけの PR が赤になるのを避けるため）。
   代わりに週に1回、日曜の validation suite の `pandas4-warnings` ジョブが、Pandas4Warning を誤りとして全体の試験を回す（2026-12-01 追加）。
   赤になったら、そのログの `E  pandas.errors.Pandas4Warning: …` の行（理由）と、そのすぐ上の `src/….py:行: in 関数` の行（場所）が、直す一覧になる。
@@ -689,6 +715,13 @@ daily cycle の2か所（日次レポート・Sheets への同期）は validati
   ログが取れない workflow（2026-12-07 は embedding comparison と sheets maintenance。どちらも最後の実行が 7 月で、ログの保存期限が切れている）は
   数えられない（表に「数えていない」と出る）。手元で回すと、gh が前に取ったログの写し（`~/.cache/gh`）から読めて、1本多く数えることがある。
   (4) 所有者のマシンの上で動く処理（Codex の自動化の朝の取込と月次。pandas 2.0.3）は、GitHub のログに出ないので対象の外。
+- pandas のほかのライブラリの予告は、ログを数える道具の「ほかの予告」の表に出るだけで、赤にはならない（上の gspread はそこで見つけた）。
+  範囲を先に書く `.update(` を探す試験は、範囲を文字列で書いた形だけを見つける（変数で渡す形は見つからない）。
+- **確かめていないこと: 見出しを広げる書き込みが、刈り込んだシートで通るか。** 同期は、シートの列数が見出しの幅より多ければ、見出しの幅まで
+  刈り込む（`append_csv_with_result` の最後）。次に CSV の列が増えた日は、いまの列数より右へ見出しを書くことになる。Google の `values.update` は
+  シートの外への書き込みを拒む（`exceeds grid limits`）という報告が多いが、公式の説明には書かれておらず、このブックでは試していない。
+  刈り込みを入れた後（2026-07）に見出しを広げた記録は、残っているログに無い。列が増えた日に daily cycle の Sheets の同期が赤になったら、
+  まずログのこの語を探す。
 
 **2026-12-01 の月次: 草稿が、価格系列なしのまま作られていた（2026-12-02 判明・同日修正）**
 

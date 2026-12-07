@@ -81,14 +81,9 @@ class TestExpandHeader(unittest.TestCase):
 
         expected = ["signal_id", "asset", "side", "mfe", "mae", "r_multiple"]
         self.assertEqual(result, expected)
-        ws.update.assert_called_once()
-        call_args = ws.update.call_args
-        # The first positional/keyword arg should be the range string
-        range_arg = call_args[0][0] if call_args[0] else call_args[1].get("range_name", "")
-        self.assertIn("A1", range_arg)
-        # The values passed should be the full new header
-        values_arg = call_args[0][1]
-        self.assertEqual(values_arg, [expected])
+        # 範囲・値・入力の扱いは、名前で渡す。gspread 6 で update() の位置引数の順が「値・範囲」に変わったので、
+        # 位置では渡さない（この試験は 2026-12-08 まで、範囲が先・値が後の古い順を前提にしていた）。
+        ws.update.assert_called_once_with(values=[expected], range_name="A1:F1", value_input_option="RAW")
 
     def test_log_message_on_new_columns(self) -> None:
         ws = _make_ws([])
@@ -114,6 +109,105 @@ class TestExpandHeader(unittest.TestCase):
             sts.expand_header(ws, csv_columns, sheet_header, "EVALUATIONS")
 
         self.assertIn("already up to date", buf.getvalue())
+
+
+class _Gspread6Worksheet:
+    """gspread 6 の Worksheet.update() と同じ引数の並び（値が先・範囲が後）を持つ偽のシート。
+
+    本物の 6.x は、範囲を先に書く古い順を受け取ると、予告（DeprecationWarning）を出して入れ替える。
+    この偽物は入れ替えずに断る（入れ替えをやめた将来の版を想定）。呼び方を古い順に戻すと、ここで落ちる。
+    本物の gspread での確認は src/test_sheets_update_real_gspread.py（この試験の中では、上の偽の gspread が本物を隠す）。
+    """
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    def update(self, values, range_name=None, raw=True, major_dimension=None, value_input_option=None,
+               include_values_in_response=None, response_value_render_option=None,
+               response_date_time_render_option=None):
+        if isinstance(values, str) or not (range_name is None or isinstance(range_name, str)):
+            raise TypeError("worksheet.update(): 範囲を先に書く古い順は受け付けない")
+        self.sent.append({"range_name": range_name, "values": values,
+                          "value_input_option": value_input_option or ("RAW" if raw else "USER_ENTERED")})
+
+
+class TestExpandHeaderSendsTheSameCells(unittest.TestCase):
+    """見出しを広げるときにシートへ送るもの（範囲・値・入力の扱い）は、呼び方を変える前と同じ。"""
+
+    def test_the_range_the_values_and_the_input_option(self) -> None:
+        ws = _Gspread6Worksheet()
+        sheet_header = ["signal_id", "asset", "side"]
+        csv_columns = ["signal_id", "asset", "side", "mfe", "mae", "r_multiple"]
+
+        result = sts.expand_header(ws, csv_columns, sheet_header, "EVALUATIONS")
+
+        expected = ["signal_id", "asset", "side", "mfe", "mae", "r_multiple"]
+        self.assertEqual(result, expected)
+        self.assertEqual(ws.sent, [{"range_name": "A1:F1", "values": [expected], "value_input_option": "RAW"}])
+
+    def test_the_range_ends_at_the_last_column_also_past_z(self) -> None:
+        # (シートにある列の数, CSV で増えた列の数, 範囲の右端)。右端は列の数だけで決まる。
+        cases = [(3, 3, "F"), (25, 1, "Z"), (26, 1, "AA"), (25, 5, "AD"), (50, 2, "AZ"), (52, 1, "BA"), (700, 2, "ZZ"), (700, 3, "AAA")]
+        for existing, added, last_column in cases:
+            with self.subTest(existing=existing, added=added):
+                ws = _Gspread6Worksheet()
+                sheet_header = ["signal_id"] + [f"c{n}" for n in range(1, existing)]
+                new_columns = [f"new{n}" for n in range(added)]
+
+                with patch("sys.stdout", io.StringIO()):
+                    result = sts.expand_header(ws, sheet_header + new_columns, sheet_header, "SIGNALS")
+
+                self.assertEqual(result, sheet_header + new_columns)
+                self.assertEqual(ws.sent, [{"range_name": f"A1:{last_column}1", "values": [sheet_header + new_columns],
+                                            "value_input_option": "RAW"}])
+
+    def test_the_new_columns_keep_the_names_written_in_the_csv(self) -> None:
+        ws = _Gspread6Worksheet()
+        sheet_header = ["Signal ID", "asset"]              # シートの見出しは書き換えない（足すだけ）
+        csv_columns = ["signal_id", "asset", "R Multiple", "note-1"]
+
+        with patch("sys.stdout", io.StringIO()):
+            sts.expand_header(ws, csv_columns, sheet_header, "EVALUATIONS")
+
+        self.assertEqual(ws.sent, [{"range_name": "A1:D1", "values": [["Signal ID", "asset", "R Multiple", "note-1"]],
+                                    "value_input_option": "RAW"}])
+
+    def test_nothing_is_sent_when_no_column_is_new(self) -> None:
+        ws = _Gspread6Worksheet()
+
+        with patch("sys.stdout", io.StringIO()):
+            result = sts.expand_header(ws, ["signal_id", "asset"], ["signal_id", "asset", "side"], "SIGNALS")
+
+        self.assertEqual(result, ["signal_id", "asset", "side"])
+        self.assertEqual(ws.sent, [])
+
+    def test_the_fake_sheet_refuses_the_old_order(self) -> None:
+        """偽のシートが古い順を本当に断ること（断らない偽物では、上の試験が何も守らない）。"""
+        ws = _Gspread6Worksheet()
+        range_first = ("A1:C1", [["signal_id", "asset", "side"]])
+
+        with self.assertRaises(TypeError):
+            ws.update(*range_first, value_input_option="RAW")
+        self.assertEqual(ws.sent, [])
+
+    def test_the_whole_sync_writes_the_header_through_the_same_call(self) -> None:
+        """同期の入口から通しても、見出しは同じ形で送られる（ensure_header → expand_header）。"""
+        old_header = ["signal_id", "asset", "side"]
+        ws = _make_ws([old_header, ["S001", "USDJPY", "LONG"]])
+        strict = _Gspread6Worksheet()
+        new_header = old_header + ["mfe", "mae"]
+
+        def update(*args, **kwargs):
+            strict.update(*args, **kwargs)                  # 古い順なら、ここで TypeError
+            ws.get_all_values.return_value[0] = new_header
+
+        ws.update.side_effect = update
+
+        with patch("sys.stdout", io.StringIO()):
+            result = sts.ensure_header(ws, new_header, "EVALUATIONS")
+
+        self.assertEqual(result, new_header)
+        self.assertEqual(strict.sent, [{"range_name": "A1:E1", "values": [new_header], "value_input_option": "RAW"}])
 
 
 class TestEnsureHeader(unittest.TestCase):

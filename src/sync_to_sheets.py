@@ -183,7 +183,8 @@ def expand_header(
     col_count = len(updated_header)
     import gspread.utils as _gsu
     end_col = _gsu.rowcol_to_a1(1, col_count)[:-1]  # strip row digit -> column letter(s)
-    worksheet.update(f"A1:{end_col}1", [updated_header], value_input_option="RAW")
+    # 引数は名前で渡す。gspread 6 で update() の位置引数の順が「値・範囲」に変わり、範囲を先に書くと予告が出る。
+    worksheet.update(values=[updated_header], range_name=f"A1:{end_col}1", value_input_option="RAW")
     print(f"ok: {sheet_name} added {len(new_columns)} new columns: {new_columns}")
     return updated_header
 
