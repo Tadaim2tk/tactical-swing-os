@@ -11,9 +11,21 @@ on:
         description: "inspect / apply — EVALUATIONS 列爆発の検査/修復"
         required: false
         default: ""
+      grid_probe:
+        description: "run / sweep — 試験用のタブ1枚で、列数の外への書き込みを Google が拒むかを確かめる（最後に消す）。sweep は残った試験用タブを消す"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+
+# sheets maintenance は、同時に 2 本は動かさない（2026-12-08）。検査・修復・試験用タブのどれも同じブックを見るので、
+# 重なると、片方がもう片方の途中の形を見る（試験用タブの run の最中に sweep が走ると、確かめている途中のタブを消す）。
+# 後から起動した回は、先の回が終わるまで待つ（先の回は止めない）。待っている回がもう 1 本あれば、そちらは GitHub が取り消す。
+# 毎晩の同期（daily cycle・pending reevaluation）とは別の組なので、そちらとの重なりは、起動する前に手で確かめる。
+concurrency:
+  group: sheets-maintenance
+  cancel-in-progress: false
 
 # import された側の行の DeprecationWarning（pandas の Pandas4Warning はその仲間）もログに出す（2026-12-07）。
 # Python の既定では、実行したスクリプト自身の行の警告しかログに出ない。数えるのは、週次の validation suite の
@@ -38,8 +50,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # 修復と試験用タブは、同じ実行で両方は動かさない（どちらもブックに書く。1回の実行でやることは1つにする）。
+      - name: Refuse two modes in one run
+        if: inputs.repair_evaluations != '' && inputs.grid_probe != ''
+        run: |
+          echo "::error::repair_evaluations と grid_probe は、同じ実行で両方は指定できない"
+          exit 1
+
       - name: Trim empty grid surplus (non-destructive resize only)
-        if: inputs.repair_evaluations == ''
+        if: inputs.repair_evaluations == '' && inputs.grid_probe == ''
         run: python src/trim_sheets_grid.py
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -54,6 +73,16 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           REPAIR_APPLY: ${{ inputs.repair_evaluations == 'apply' && 'true' || 'false' }}
 
+      # 試験用のタブを1枚作り、列数の外への書き込みを Google が拒むかを確かめて、タブを消す（docs/operations_runbook.md §1k）。
+      # ほかのタブには書かない。run / sweep のほかの値では、何もしない（Google に接続しない）。
+      - name: Probe writes outside the grid (temporary tab, deleted at the end)
+        if: inputs.grid_probe != ''
+        run: python src/probe_sheets_grid.py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          PROBE_GRID: ${{ inputs.grid_probe }}
+
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -62,3 +91,4 @@ jobs:
           path: |
             results/sheets_maintenance_report.json
             results/evaluations_repair_report.json
+            results/sheets_grid_probe_report.json
