@@ -35,16 +35,18 @@ jobs:
       - name: Fetch market data
         run: python src/fetch_market.py
 
-      - name: Build ATR reference
-        run: python tools/atr_reference.py
-
-      # 2026-12-01: 先物の系列（GC=F・CL=F・ES=F・NQ=F）がいま指している限月を記録する（観測だけ。tools/futures_contracts.py）。
+      # 2026-12-01: 先物の系列（GC=F・CL=F・ES=F・NQ=F）がいま指している限月を記録する（tools/futures_contracts.py）。
       # 替わった日をまたぐ判断は、水準が継ぎ目の段差のぶんずれる（11/30 の足から金は 12月限 → 2月限、差 28.9）。
-      # ここが落ちても表は出す。落ちたことは、表を main に入れたあとの最後の手順で赤にする。
+      # 表より先に動かす: 表の限月の列（contract・contract_month）と先物の close は、ここが書く今夜の観測の写し
+      # （results/futures_contracts_observed.json。追跡しない）から取る。
+      # ここが落ちても表は出す（限月のある先物の行は、前回のまま丸ごと残る。ほかの資産は計算し直す）。落ちたことは、表を main に入れたあとの最後の手順で赤にする。
       - name: Record futures contracts
         id: contracts
         continue-on-error: true
         run: python tools/futures_contracts.py
+
+      - name: Build ATR reference
+        run: python tools/atr_reference.py
 
       - name: Commit ATR reference (data only)
         if: github.ref == 'refs/heads/main'

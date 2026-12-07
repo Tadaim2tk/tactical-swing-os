@@ -39,11 +39,14 @@ ChatGPTタスク本文との差分は末尾の**ターミナル経路向け追�
   TP1とrrは広げたSLから再計算する。広げた結果rrが1.2を割る判断はB級の監視行として記帳し、A級にはしない。
   7/17の「2倍拡張」（固定倍率、9/1に廃止）とは別物で、値幅に合わせた下限である。
 - ATR10 は自分で計算しなくてよい。毎回、次の表を開いて、資産ごとの atr10 の値を使う（2026-11-27 人間決定、changelog(23)）。
-  表の場所は https://raw.githubusercontent.com/Tadaim2tk/tactical-swing-os/main/data/atr10_reference.csv （CSV。列は asset, as_of, close, atr10, atr10_pct, updated_at_utc）。
+  表の場所は https://raw.githubusercontent.com/Tadaim2tk/tactical-swing-os/main/data/atr10_reference.csv?d=YYYYMMDD
+  （YYYYMMDD は実行日の日付に置き換える。毎日ちがう URL にして、前の日に読んだ写しを読まないため。この形で開けなければ、
+  `?d=` 以降を外した URL を開く。CSV。列は asset, as_of, close, atr10, atr10_pct, updated_at_utc, contract, contract_month）。
   atr10 は価格と同じ単位で、as_of はその計算に使った最後の日足の日付。表は夜に作るので、判断日の1〜2本前の足で止まっている。
   前日の値幅（高値−安値）が atr10 より大きい日は、その値幅も見て SL を決める。
   表を開けた日は、SL を「暫定」と書かず、ATR10 を確認できないことを A級にしない理由にしない。
-  本文に1行で書く（書式: `atr_table: as_of=YYYY-MM-DD`。資産によって as_of が違うときは、いちばん古い日付）。
+  本文に2行で書く（書式: `atr_table: as_of=YYYY-MM-DD`。資産によって as_of が違うときは、いちばん古い日付。
+  次の行に `atr_table_updated: <表の updated_at_utc のうち、いちばん新しい時刻>`）。
   表を開けなかった日だけ、推定した値幅で SL を置き、`atr_table: unavailable` と書く。
 - 決済は5営業日の時間決済を基本とし、TP1/TP2は参考目標として記帳する。
 - 本文は素の Markdown だけで書く（見出し・箇条書き・表・```csv フェンス）。UI部品のタグ、サンドボックスの添付ファイル、
@@ -52,7 +55,11 @@ ChatGPTタスク本文との差分は末尾の**ターミナル経路向け追�
 - rr は entry中点・SL・TP1 から自分で再計算し、一致を確認してから記帳する（8/27に算術ずれ3件の実績）。
 - regime列は RISK_ON / RISK_OFF / NEUTRAL / MIXED / EVENT / UNKNOWN の6語のみ。ニュアンスは本文に書く。
 - 本文の冒頭付近に、実行に使用しているモデル名を1行で明記する。
-- GOLDは基準にする限月を毎回明記し、日をまたいで同じ限月の価格で比較する（現在は12月限を基準）。
+- 先物の4資産（GOLD・WTI・SPX・NASDAQ）は、上の表の contract の限月を基準にする（contract_month がその月。
+  2026-12-07 人間決定、changelog(24)）。採点はこの限月の足で行うので、帯・SL・TP はこの限月の値段で書く。
+  表の close は、この限月の as_of の日の終値。ニュースなど別の出所の値段が別の限月のものなら、この限月の値段に直してから使う
+  （直せないときは、表の close を基準価格にする）。verification_target は、この限月の符号から書き始める（例: `GCG27_5D`）。
+  表を開けなかった日は、基準にした限月を本文に明記する。
 - 本文に「本日の市場の主役」と判断する資産を1語で明記する（検証用の観察項目。LOG28列は不変）。
 - expected_r は主観評価でよい。ただし **NASDAQ / BTC / USDJPY の3資産に限り、「Entry未到達で不参加」を
   下げ幅の理由に使わないこと**。この3資産には、判断日の終値までに帯へ来なければ
