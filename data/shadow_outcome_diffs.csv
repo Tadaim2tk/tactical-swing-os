@@ -996,3 +996,7 @@ date,asset,signal_id,weights_version,pair_type,base_r,weighted_r,diff,linked_at_
 2026-12-15,NASDAQ,20261215_NASDAQ_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-15 15:47:53 UTC
 2026-12-15,USDJPY,20261215_USDJPY_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-15 15:47:53 UTC
 2026-12-15,WTI,20261215_WTI_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-15 15:47:53 UTC
+2026-12-16,NASDAQ,20261216_NASDAQ_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-16 09:38:29 UTC
+2026-12-16,SPX,20261216_SPX_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-16 09:38:29 UTC
+2026-12-16,VIX,20261216_VIX_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-16 09:38:29 UTC
+2026-12-16,WTI,20261216_WTI_NONE_NO_TRADE,v0-identity,both_no_trade,0.0,0.0,0.0,2026-12-16 09:38:29 UTC
