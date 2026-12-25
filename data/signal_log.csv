@@ -1781,3 +1781,13 @@ date,signal_id,asset,side,rank,type,entry_low,entry_high,sl,tp1,tp2,rr,win_prob,
 2026-12-25,20261225_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,58,55,72,,MIXED,56,59,57,55,59,61,yield_risk_on_direction_conflict,DXY_INDEX_5D,partially_verified,chatgpt_app
 2026-12-25,20261225_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.01,5.03,4.94,5.15,5.23,1.63,0.58,0.33,75,77,40,0.25,MIXED,71,74,76,68,77,74,below_4.94_rate_hike_repricing,US10Y_YIELD_5D,partially_verified,chatgpt_app
 2026-12-25,20261225_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,53,51,76,,EVENT,50,52,55,57,55,54,low_volatility_holiday_gap_conflict,VIX_INDEX_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_GOLD_SELL_RALLY,GOLD,SELL,B,RALLY,3660,3680,3780,3490,3400,1.64,0.52,0.15,62,63,59,0.25,MIXED,58,62,60,58,63,63,above_3780_gold_strength,GCG27_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,NO_TRADE,,,,,,,,,66,69,70,,MIXED,59,65,68,72,70,58,CME_basis_unconfirmed_50000_rejection,BTCUSD_SPOT_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_ETH_BUY_PULLBACK,ETH,BUY,B,PULLBACK,1540,1570,1430,1755,1860,1.60,0.57,0.32,73,75,43,0.25,RISK_ON,65,68,73,68,74,68,below_1430_post_expiry_reversal,ETHUSD_SPOT_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_WTI_SELL_RALLY,WTI,SELL,B,RALLY,81.5,82.5,86.5,75,72,1.56,0.58,0.34,74,76,40,0.25,EVENT,68,70,74,71,76,71,above_86.5_supply_risk_return,CLG27_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_USDJPY_BUY_PULLBACK,USDJPY,BUY,B,PULLBACK,161.4,161.65,160.55,163.05,163.8,1.56,0.53,0.19,63,64,56,0.25,MIXED,59,63,62,60,64,63,below_160.55_yen_intervention_reversal,USDJPY_SPOT_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_SPX_BUY_PULLBACK,SPX,BUY,B,PULLBACK,7420,7460,7250,7740,7900,1.58,0.60,0.40,79,81,34,0.25,RISK_ON,73,76,79,72,80,77,below_7250_broad_rally_failure,ESH27_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_NASDAQ_BUY_PULLBACK,NASDAQ,BUY,B,PULLBACK,27900,28200,27050,29650,30500,1.60,0.55,0.27,68,70,49,0.25,RISK_ON,63,65,69,62,69,66,below_27050_chip_rally_failure,NQH27_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_DXY_NONE_NO_TRADE,DXY,NONE,NO_TRADE,NO_TRADE,,,,,,,,,57,54,73,,MIXED,55,58,56,54,58,60,yield_risk_appetite_conflict,DXY_INDEX_5D,unverified,chatgpt_app
+2026-12-26,20261226_US10Y_BUY_PULLBACK,US10Y,BUY,B,PULLBACK,5.01,5.03,4.94,5.15,5.23,1.63,0.58,0.31,74,76,42,0.25,MIXED,70,73,75,67,76,73,below_4.94_inflation_repricing,US10Y_YIELD_5D,partially_verified,chatgpt_app
+2026-12-26,20261226_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,NO_TRADE,,,,,,,,,52,50,77,,EVENT,50,51,54,56,54,53,holiday_gap_direction_conflict,VIX_INDEX_5D,unverified,chatgpt_app
