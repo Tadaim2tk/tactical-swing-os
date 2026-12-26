@@ -15,3 +15,4 @@ week_start,week_end,total_signals,a_signals,b_signals,no_trade_signals,closed_si
 2026-11-29,2026-12-05,70,0,41,29,2,39,0,29,0.5,6.7253,1.7193,0.8597,2.0196,-0.3003,ETH,ETH,通常,0.5,現行ルール維持,A級判定条件を再検証,予測ログは評価期間中（awaiting_horizon）,prediction_log_scores,False,True,prediction_log,70,70,70
 2026-12-06,2026-12-12,60,0,16,44,0,15,1,44,0.0,0.0,0.0,0.0,0.0,0.0,,,通常,0.5,予測ログは評価期間中（awaiting_horizon）,データ不足,,prediction_log_scores,False,True,prediction_log,60,60,60
 2026-12-13,2026-12-19,50,0,35,15,1,33,1,15,0.0,0.0,-0.0673,-0.0673,-0.0673,-0.0673,ETH,ETH,通常,0.5,Entry/SL/Rank判定の見直し,予測ログは評価期間中（awaiting_horizon）,データ不足,prediction_log_scores,False,True,prediction_log,50,50,50
+2026-12-20,2026-12-26,70,1,51,18,1,49,2,18,1.0,inf,0.2857,0.2857,0.2857,0.2857,ETH,ETH,通常,0.5,現行ルール維持,A級判定条件を再検証,予測ログは評価期間中（awaiting_horizon）,prediction_log_scores,False,True,prediction_log,70,70,70
