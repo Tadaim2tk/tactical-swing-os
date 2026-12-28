@@ -12,6 +12,7 @@ TP1 +1.20R と記録された。12月限そのものの足の高値は 3690.2 �
     python src/fetch_market.py                                   # 価格（data/raw は git 管理外）を先に取る
     python tools/analysis/contract_roll.py                       # 記録にある切替（資産ごとに最後の1つ）
     python tools/analysis/contract_roll.py --roll GOLD:2026-11-30   # 記録の first_bar がまだ空欄の晩（段差は記録の値）
+    python tools/analysis/contract_roll.py --roll WTI:2026-11-23    # 記録にある前の切替を測り直す（限月と段差は記録のその行）
     python tools/analysis/contract_roll.py --roll GOLD:2026-11-30:28.9 --weeks 4
 
 数え方（言葉と計算を一致させるための定義）
@@ -126,28 +127,63 @@ def stated_contract(text, root: str, year: int) -> str | None:
     return None
 
 
+def _code_rank(code) -> tuple | None:
+    """限月の名前（例 CLF27）を、並べられる (年, 月の順) にする。読めなければ None。"""
+    m = re.fullmatch(r"[A-Za-z]+?([%s])(\d{2})" % _LETTERS, str(code or ""))
+    return (int(m.group(2)), _LETTERS.index(m.group(1))) if m else None
+
+
+def stated_is_old(stated, code) -> bool:
+    """台帳に書かれた限月が、切替の先の限月より前の限月か。
+
+    切替の先より後の限月（その次の切替のあとに書かれた行）は、前の限月ではない。2026-12-28 までは名前が違えば前とみなしていて、
+    11/23 の原油の切替（先は CLF27）を測り直すと、CLG27 と書かれた 12 月下旬の行まで前の限月の値段として動かしていた。
+    どちらかの名前を並べられないときは、名前が違えば前とみなす。
+    """
+    if stated is None or not code:
+        return False
+    a, b = _code_rank(stated), _code_rank(code)
+    if a is None or b is None:
+        return stated != code
+    return a < b
+
+
 def rolls_from_record(rows: list, overrides: list | None = None) -> tuple[list, list]:
     """記録の行（資産ごとに最後の行）から、測れる切替の一覧と、測れなかった理由の一覧を作る。
 
-    overrides は "ASSET:FIRST_BAR[:GAP]" の並び。記録の first_bar（と gap）がまだ空欄の晩に、手で渡す。
+    overrides は "ASSET:FIRST_BAR[:GAP]" の並び。使い道は 2 つ。
+    (1) 記録の first_bar（と gap）がまだ空欄の晩に、手で渡す。
+    (2) 記録にある前の切替を測り直す。日付が記録のどれかの行の first_bar と同じなら、その行（限月の名前と段差）を使う。
+    日付が記録に無く、最後の行が別の切替を持っているときは、その行の限月の名前と段差を借りない（GAP を渡さなければ測らない）。
+    2026-12-28 までは借りていて、前の切替を渡すと、いちばん新しい切替の限月と段差で測っていた。
     """
-    last = {}
+    last, history = {}, {}
     for r in rows:
         if r.get("asset") in fc.FUTURES:
             last[r["asset"]] = dict(r)
+            history.setdefault(r["asset"], []).append(dict(r))
     notes = []
     for text in overrides or []:
         parts = str(text).split(":")
         if len(parts) not in (2, 3) or parts[0].upper() not in fc.FUTURES:
             raise ValueError("--roll は ASSET:YYYY-MM-DD[:GAP]（ASSET は %s のどれか）: %r" % ("・".join(fc.FUTURES), text))
         asset = parts[0].upper()
-        row = last.setdefault(asset, {"asset": asset, "contract": "", "first_bar": "", "gap": ""})
-        if pd.isna(pd.to_datetime(parts[1], errors="coerce")):
+        day = pd.to_datetime(parts[1], errors="coerce")
+        if pd.isna(day):
             raise ValueError("--roll の日付が読めない: %r" % text)
-        row["first_bar"] = parts[1]
+        known = [r for r in history.get(asset, [])
+                 if pd.to_datetime(r.get("first_bar") or None, errors="coerce") == day]
+        if known:                                           # 記録にある切替を日付で選ぶ（最後の 1 つでなくてよい）
+            row = dict(known[-1])
+        else:
+            row = dict(last.get(asset) or {"asset": asset, "contract": "", "first_bar": "", "gap": ""})
+            if str(row.get("first_bar") or "").strip():     # 最後の行は別の切替のもの。限月の名前と段差を借りない
+                row["contract"], row["gap"] = "", ""
+            row["first_bar"] = parts[1]
         if len(parts) == 3:
             row["gap"] = parts[2]
         row["source"] = "--roll"
+        last[asset] = row
     rolls = []
     for asset in fc.FUTURES:
         row = last.get(asset)
@@ -190,7 +226,7 @@ def basis_of(row, frame: pd.DataFrame, roll: dict) -> tuple[str, str | None]:
     day = pd.to_datetime(row.get("date"), errors="coerce")
     stated = stated_contract(row.get("verification_target"), roll["root"], day.year if pd.notna(day) else 0)
     if stated is not None and roll["code"]:
-        return ("new" if stated == roll["code"] else "old"), stated
+        return ("old" if stated_is_old(stated, roll["code"]) else "new"), stated
     if pd.isna(day) or frame.empty:
         return "new", stated
     _k, anchor = decision_time_anchor(frame, day)
@@ -214,7 +250,7 @@ def target_rows(ledger: pd.DataFrame, roll: dict, window_days: int) -> pd.DataFr
     lo, hi = roll["first_bar"] - pd.Timedelta(days=window_days), roll["first_bar"] + pd.Timedelta(days=window_days)
     codes = [stated_contract(t, roll["root"], y.year if pd.notna(y) else 0)
              for t, y in zip(d.get("verification_target", pd.Series("", index=d.index)), day)]
-    says_old = pd.Series([c is not None and bool(roll["code"]) and c != roll["code"] for c in codes], index=d.index)
+    says_old = pd.Series([stated_is_old(c, roll["code"]) for c in codes], index=d.index)
     return d[day.notna() & (day >= lo) & ((day <= hi) | says_old)]
 
 

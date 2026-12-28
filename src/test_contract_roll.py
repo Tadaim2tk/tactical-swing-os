@@ -107,6 +107,27 @@ def test_roll_override_fills_the_blank_first_bar_and_keeps_the_recorded_gap():
     assert rows[0]["first_bar"] == ""                       # 渡した行は書き換えない
 
 
+def test_roll_override_picks_an_earlier_recorded_roll_by_its_date():
+    rows = [_rec("WTI", "CLF27.NYM", "2026-11-23", "-0.57"), _rec("WTI", "CLG27.NYM", "2026-12-18", "-0.6")]
+    rolls, _notes = cr.rolls_from_record(rows)              # 既定は最後の切替
+    assert (rolls[0]["code"], str(rolls[0]["first_bar"].date()), rolls[0]["gap"]) == ("CLG27", "2026-12-18", -0.6)
+    rolls, _notes = cr.rolls_from_record(rows, ["WTI:2026-11-23"])
+    assert (rolls[0]["code"], str(rolls[0]["first_bar"].date()), rolls[0]["gap"], rolls[0]["source"]) == ("CLF27", "2026-11-23", -0.57, "--roll")
+    rolls, _notes = cr.rolls_from_record(rows, ["WTI:2026-11-23:-0.7"])
+    assert (rolls[0]["code"], rolls[0]["gap"]) == ("CLF27", -0.7)          # 段差だけ手で渡してもよい
+    assert [r["first_bar"] for r in rows] == ["2026-11-23", "2026-12-18"]  # 渡した行は書き換えない
+
+
+def test_roll_override_does_not_borrow_another_rolls_contract_and_gap():
+    # 2026-12-28: 記録に無い日付を渡すと、最後の行（別の切替）の限月の名前と段差で測っていた。
+    rows = [_rec("WTI", "CLG27.NYM", "2026-12-18", "-0.6")]
+    rolls, notes = cr.rolls_from_record(rows, ["WTI:2026-11-23"])
+    assert rolls == [] and any(n.startswith("WTI") and "gap" in n for n in notes)       # 段差が分からないので測らない
+    rolls, _notes = cr.rolls_from_record(rows, ["WTI:2026-11-23:-0.57"])
+    assert (rolls[0]["code"], str(rolls[0]["first_bar"].date()), rolls[0]["gap"]) == ("", "2026-11-23", -0.57)
+    assert rows[0]["first_bar"] == "2026-12-18"             # 渡した行は書き換えない
+
+
 @pytest.mark.parametrize("bad", ["GOLD", "GOLD:not-a-date", "BTC:2026-11-30", "GOLD:2026-11-30:1:2"])
 def test_roll_override_rejects_what_it_cannot_read(bad):
     with pytest.raises(ValueError):
@@ -141,6 +162,19 @@ def test_basis_follows_the_contract_written_in_the_ledger():
     r = roll()
     assert cr.basis_of(order("2026-01-27", "BUY", 1, 2, 0, 3, "GCF26_5D"), GOLD, r) == ("old", "GCF26")   # 切替の後でも、書いてあれば前の限月
     assert cr.basis_of(order("2026-01-21", "BUY", 1, 2, 0, 3, "COMEX_GCG26"), GOLD, r) == ("new", "GCG26")  # 切替の前でも、新しい限月
+
+
+def test_a_later_contract_written_in_the_ledger_is_not_the_old_one():
+    # 2026-12-28: 前の切替を測り直すと、その次の限月で書かれた行まで「前の限月の値段」として動かしていた。
+    r = roll()                                                                                          # 切替の先は GCG26
+    assert cr.basis_of(order("2026-01-27", "BUY", 1, 2, 0, 3, "GCJ26_5D"), GOLD, r) == ("new", "GCJ26")   # その次の限月
+    assert cr.basis_of(order("2026-01-27", "BUY", 1, 2, 0, 3, "GCZ25_5D"), GOLD, r) == ("old", "GCZ25")   # 年をまたいで前の限月
+    assert cr.stated_is_old("GCZ25", "GCG26") and cr.stated_is_old("GCF26", "GCG26")
+    assert not cr.stated_is_old("GCG26", "GCG26") and not cr.stated_is_old("GCJ26", "GCG26") and not cr.stated_is_old("NQH27", "NQZ26")
+    assert cr.stated_is_old("XX", "GCG26")                                  # 並べられない名前は、違えば前とみなす
+    assert not cr.stated_is_old(None, "GCG26") and not cr.stated_is_old("GCF26", "")
+    led = ledger(order("2026-02-10", "SELL", 1, 2, 3, 0, "GCJ26_5D"))       # 15日後・その次の限月を書いている: 対象外
+    assert cr.target_rows(led, r, 14).empty
 
 
 def test_basis_without_a_written_contract_follows_the_last_closed_bar():
