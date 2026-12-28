@@ -42,8 +42,17 @@ CRYPTO_PRED,<同じ月曜>,<BTC|ETH>,<ABOVE|BELOW>,<水準の数値のみ>,<判�
 `CRYPTO_PRED` は 3) の予測を機械可読にしたもの。
 **UNKNOWN を選ぶことは失敗ではない**。取れなかったものを推測で埋める方が有害である。
 
+> 2026-12-28 追記（取込側だけの変更。タスクの本文は変えていない）:
+> 上の表の regulation_event には `UNKNOWN` が無いが、GPT は上の 1 文に従って、2026-11-23 の週から
+> regulation_event にも `UNKNOWN` を出していた。取込の道具がこれを行ごと弾き、4 週ぶん
+> （11/23・12/07・12/14・12/21 の週）の CTX 行が台帳に入っていなかった。
+> 道具の語彙に `UNKNOWN`（規制イベントの有無を確かめられなかった。`NONE`＝無かった、とは別）を足し、
+> 4 行は原文のまま記録した。本文の表に `UNKNOWN` を足すかどうかは所有者の判断
+> （足さなくても、いまの出力はそのまま取り込める）。経緯は changelog (14) の追記。
+
 取込: `tools/record_crypto_context.py` が語彙・月曜・重複を検証して
 `data/crypto_context_weekly.csv` へ追記する。
+弾いた行は `data/crypto_weekly_rejected.csv` に残る（追記型。取込のコミットに含める）。
 
 ## やらないこと
 
