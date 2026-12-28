@@ -867,6 +867,7 @@ docs に同じ月の文書があると、道具は上書きせず `.draft.md` �
 python src/fetch_market.py                                   # 価格(data/raw は git 管理外)を先に取る
 python tools/analysis/contract_roll.py                       # 記録にある切替（資産ごとに最後の1つ）
 python tools/analysis/contract_roll.py --roll GOLD:2026-11-30   # 記録の first_bar がまだ空欄の晩
+python tools/analysis/contract_roll.py --roll WTI:2026-11-23    # 記録にある前の切替を測り直す（既定は資産ごとに最後の 1 つだけ）
 ```
 
 | 言葉 | 中身 |
