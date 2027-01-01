@@ -1757,7 +1757,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-23,20261223_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3635.0,115.0,3607.300049,0.003133,-0.001164,-0.020431,,0.1426,0.2774,0.8817,,True,ok,success,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-23,20261223_NASDAQ_SELL_RALLY,NASDAQ,SHORT,B,True,28050.0,950.0,27814.5,0.011792,0.013311,0.000171,,-0.0974,-0.1418,0.2429,,True,ok,success,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-23,20261223_SPX_SELL_RALLY,SPX,SHORT,B,True,7430.0,190.0,7383.5,0.007855,0.013104,0.001083,,-0.0605,-0.2645,0.2026,,True,ok,success,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
-2026-12-23,20261223_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.0,0.09,5.011,0.003392,0.004989,,,0.3111,0.4,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-30 02:17:57 UTC
+2026-12-23,20261223_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.0,0.09,5.011,0.003392,0.004989,0.00898,,0.3111,0.4,0.6222,,True,ok,success,awaiting,awaiting_horizon,partially_verified,2027-01-01 02:14:15 UTC
 2026-12-23,20261223_USDJPY_SELL_REVERSAL,USDJPY,SHORT,B,True,161.75,1.05,161.692001,-0.000513,0.00133,0.006457,,0.1343,-0.1495,-0.939,,True,ok,failure,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-23,20261223_VIX_BUY_PULLBACK,VIX,LONG,B,True,17.0,4.2,17.35,-0.096254,-0.110663,-0.030548,,-0.3143,-0.3738,-0.0429,,True,ok,failure,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-23,20261223_WTI_NONE_NO_TRADE,WTI,NONE,NO_TRADE,False,,,84.339996,-0.036163,-0.052763,-0.094617,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
@@ -1777,7 +1777,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-25,20261225_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3670.0,110.0,3646.699951,-0.011956,-0.031014,,,0.6082,1.24,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-25,20261225_NASDAQ_BUY_PULLBACK,NASDAQ,LONG,B,True,28050.0,1000.0,28272.5,-0.003104,-0.016031,,,0.1348,-0.2308,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-25,20261225_SPX_BUY_PULLBACK,SPX,LONG,B,True,7440.0,190.0,7494.25,-0.001868,-0.013711,,,0.2118,-0.2553,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
-2026-12-25,20261225_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,,,,0.2,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-30 02:17:57 UTC
+2026-12-25,20261225_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,0.005569,,,0.2,0.45,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2027-01-01 02:14:15 UTC
 2026-12-25,20261225_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,161.625,0.975,161.809006,0.000606,0.005729,,,0.2892,1.1395,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-25,20261225_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,14.82,0.041161,0.134953,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-25,20261225_WTI_SELL_RALLY,WTI,SHORT,B,True,82.0,4.5,80.93,-0.012851,-0.056469,,,0.4689,1.2533,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
@@ -1787,7 +1787,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-26,20261226_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3670.0,110.0,3646.699951,-0.011956,-0.031014,,,0.6082,1.24,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-26,20261226_NASDAQ_BUY_PULLBACK,NASDAQ,LONG,B,True,28050.0,1000.0,28272.5,-0.003104,-0.016031,,,0.1348,-0.2308,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-26,20261226_SPX_BUY_PULLBACK,SPX,LONG,B,True,7440.0,190.0,7494.25,-0.001868,-0.013711,,,0.2118,-0.2553,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
-2026-12-26,20261226_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,,,,0.2,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-30 02:17:57 UTC
+2026-12-26,20261226_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,0.005569,,,0.2,0.45,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2027-01-01 02:14:15 UTC
 2026-12-26,20261226_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,161.525,0.975,161.809006,0.000606,0.005729,,,0.3918,1.242,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-26,20261226_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,14.82,0.041161,0.134953,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
 2026-12-26,20261226_WTI_SELL_RALLY,WTI,SHORT,B,True,82.0,4.5,80.93,-0.012851,-0.056469,,,0.4689,1.2533,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
@@ -1797,7 +1797,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-27,20261227_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3670.0,110.0,3646.699951,-0.011956,-0.031014,,,0.6082,1.24,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
 2026-12-27,20261227_NASDAQ_BUY_PULLBACK,NASDAQ,LONG,B,True,28050.0,1000.0,28272.5,-0.003104,-0.016031,,,0.1348,-0.2308,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
 2026-12-27,20261227_SPX_BUY_PULLBACK,SPX,LONG,B,True,7440.0,190.0,7494.25,-0.001868,-0.013711,,,0.2118,-0.2553,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
-2026-12-27,20261227_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,,,,0.2,,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-30 02:17:57 UTC
+2026-12-27,20261227_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,0.005569,,,0.2,0.45,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
 2026-12-27,20261227_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,161.525,0.975,161.809006,0.000606,0.005729,,,0.3918,1.242,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-31 01:59:30 UTC
 2026-12-27,20261227_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,14.82,0.041161,0.134953,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
 2026-12-27,20261227_WTI_SELL_RALLY,WTI,SHORT,B,True,82.0,4.5,80.93,-0.012851,-0.056469,,,0.4689,1.2533,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
@@ -1807,7 +1807,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-28,20261228_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3680.0,110.0,3646.699951,-0.011956,-0.031014,,,0.6991,1.3309,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-28,20261228_NASDAQ_BUY_PULLBACK,NASDAQ,LONG,B,True,28150.0,1000.0,28272.5,-0.003104,-0.016031,,,0.0348,-0.3307,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-28,20261228_SPX_BUY_PULLBACK,SPX,LONG,A,True,7465.0,185.0,7494.25,-0.001868,-0.013711,,,0.0824,-0.3973,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
-2026-12-28,20261228_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,,,,0.2,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-30 02:17:57 UTC
+2026-12-28,20261228_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.02,0.08,5.028,0.001591,0.005569,,,0.2,0.45,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2027-01-01 02:14:15 UTC
 2026-12-28,20261228_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,161.65,1.0,161.809006,0.000606,0.005729,,,0.257,1.086,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-28,20261228_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,14.82,0.041161,0.134953,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-28,20261228_WTI_SELL_RALLY,WTI,SHORT,B,True,81.3,4.2,80.93,-0.012851,-0.056469,,,0.3357,1.1762,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
@@ -1827,7 +1827,7 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-30,20261230_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3585.0,115.0,3564.199951,-0.008585,,,,0.447,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-30,20261230_NASDAQ_SELL_RALLY,NASDAQ,SHORT,B,True,28100.0,1000.0,28020.75,-0.007191,,,,0.2807,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
 2026-12-30,20261230_SPX_SELL_RALLY,SPX,SHORT,B,True,7475.0,185.0,7455.0,-0.008518,,,,0.4514,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
-2026-12-30,20261230_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.04,0.08,5.064,,,,,,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
+2026-12-30,20261230_US10Y_BUY_PULLBACK,US10Y,LONG,B,True,5.04,0.08,5.064,-0.00158,,,,0.2,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2027-01-01 02:14:15 UTC
 2026-12-30,20261230_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,162.4,0.9,162.582993,0.000941,,,,0.3733,,,,True,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-30,20261230_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,15.55,0.081672,,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2026-12-31 12:32:20 UTC
 2026-12-30,20261230_WTI_SELL_RALLY,WTI,SHORT,B,True,80.0,4.0,78.93,-0.03256,,,,0.91,,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
@@ -1841,3 +1841,13 @@ date,signal_id,asset,side,rank,actionable,reference_price,risk_unit,anchor_close
 2026-12-31,20261231_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,162.05,1.05,162.735992,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-31,20261231_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,16.82,,,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,partially_verified,2026-12-31 01:59:30 UTC
 2026-12-31,20261231_WTI_SELL_RALLY,WTI,SHORT,A,True,77.6,3.4,76.360001,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,partially_verified,2026-12-31 12:32:20 UTC
+2027-01-01,20270101_BTC_NONE_NO_TRADE,BTC,NONE,NO_TRADE,False,,,48033.078125,,,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_DXY_BUY_PULLBACK,DXY,LONG,B,True,106.2,0.8,107.446999,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_ETH_SELL_RALLY,ETH,SHORT,B,True,1605.0,125.0,1536.231445,,,,,,,,,True,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_GOLD_SELL_RALLY,GOLD,SHORT,B,True,3655.0,115.0,3588.899902,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_NASDAQ_SELL_RALLY,NASDAQ,SHORT,B,True,28400.0,1000.0,27471.0,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_SPX_SELL_RALLY,SPX,SHORT,B,True,7500.0,190.0,7306.0,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_US10Y_NONE_NO_TRADE,US10Y,NONE,NO_TRADE,False,,,5.2,,,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_USDJPY_BUY_PULLBACK,USDJPY,LONG,B,True,161.45,1.0,162.427002,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_VIX_NONE_NO_TRADE,VIX,NONE,NO_TRADE,False,,,17.690001,,,,,,,,,False,ok,not_applicable,not_applicable,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
+2027-01-01,20270101_WTI_SELL_RALLY,WTI,SHORT,B,True,82.5,3.7,80.639999,,,,,,,,,False,ok,awaiting,awaiting,awaiting_horizon,unverified,2027-01-01 02:14:15 UTC
